@@ -8,7 +8,7 @@ import type {
 } from '../types/portfolio';
 
 export const VINOTH_REFERENCE_PHOTO_URL =
-  '/assets/aistudio/WhatsApp_Image_2026-11-29_at_9.55.23_PM_cf01a7c4.jpeg';
+  `${import.meta.env.BASE_URL}assets/aistudio/WhatsApp_Image_2026-11-29_at_9.55.23_PM_cf01a7c4.jpeg`;
 
 export const MARQUEE_IMAGES_ROW_1: string[] = [
   'https://motionsites.ai/assets/hero-space-voyage-preview-eECLH3Yc.gif',
