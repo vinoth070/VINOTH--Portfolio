@@ -34,6 +34,13 @@ jobs:
       - name: Build Project
         run: npm run build
 
+      - name: Check Build Output
+        run: |
+          echo "Checking dist folder..."
+          ls -la dist
+          echo "Checking generated HTML..."
+          cat dist/index.html
+
       - name: Upload Build
         uses: actions/upload-pages-artifact@v3
         with:
