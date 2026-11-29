@@ -306,9 +306,12 @@ async function promoteLocalAssetToCloud(
 ): Promise<string> {
   const trimmed = refUrl.trim();
   if (!trimmed) return '';
+  if (trimmed.startsWith('firestore-resume://')) {
+    return trimmed;
+  }
   if (trimmed.startsWith('blob:')) {
     throw new Error(
-      'A temporary browser preview URL cannot be published globally. Re-select the image so it uploads to Firebase Storage.'
+      'A temporary browser preview URL cannot be published globally. Re-select the file so it uploads to Firebase.'
     );
   }
   if (!trimmed.startsWith('idb://')) {
@@ -601,3 +604,117 @@ export async function publishPortfolioToCloud(params: {
     },
   };
 }
+
+/**
+ * Atomically persists an uploaded, replaced, or deleted resume reference
+ * onto `/portfolio_public/published` and `/portfolio_private/draft` so the
+ * resume immediately survives page refreshes and is visible on all devices.
+ */
+export async function persistResumeMetadataToCloud(params: {
+  resume: {
+    resumeUrl: string;
+    resumeFileName: string;
+    resumeSizeBytes: number | null;
+    resumePublicId?: string | null;
+    resumeUploadedAt: string | null;
+  };
+  fallbackRecord: Omit<StoredDraftRecord, 'version' | 'savedAt'>;
+  uid: string;
+}): Promise<{
+  revision: number;
+  publishedAt: string;
+  record: StoredDraftRecord;
+}> {
+  if (!db) {
+    throw new Error('Firebase Firestore is not configured.');
+  }
+
+  const publicPath = `${PORTFOLIO_PUBLIC_COLLECTION}/${PORTFOLIO_PUBLIC_DOC_ID}`;
+  const publicRef = doc(db, PORTFOLIO_PUBLIC_COLLECTION, PORTFOLIO_PUBLIC_DOC_ID);
+  const draftRef = doc(db, PORTFOLIO_PRIVATE_COLLECTION, PORTFOLIO_DRAFT_DOC_ID);
+
+  let committedRevision = 1;
+  let committedPayload: {
+    portfolio: PortfolioPayload;
+    customPortraitEnabled: boolean;
+    portraitMeta: StoredDraftRecord['portraitMeta'];
+  } | null = null;
+
+  try {
+    committedRevision = await runTransaction(db, async transaction => {
+      const currentSnap = await transaction.get(publicRef);
+      const existingNormalized = currentSnap.exists()
+        ? normalizeCloudRecord(currentSnap.data())
+        : null;
+
+      const baseRecord = existingNormalized
+        ? {
+            portfolio: existingNormalized.record.portfolio,
+            customPortraitEnabled: existingNormalized.record.customPortraitEnabled,
+            portraitMeta: existingNormalized.record.portraitMeta,
+          }
+        : params.fallbackRecord;
+
+      const serverRevision = existingNormalized ? existingNormalized.revision : 0;
+      const nextRevision = serverRevision + 1;
+
+      const updatedPortfolio: PortfolioPayload = stripUndefinedDeep({
+        ...baseRecord.portfolio,
+        profile: {
+          ...baseRecord.portfolio.profile,
+          resumeUrl: params.resume.resumeUrl,
+          resumeFileName: params.resume.resumeFileName,
+          resumeSizeBytes: params.resume.resumeSizeBytes,
+          resumePublicId: params.resume.resumePublicId ?? null,
+          resumeUploadedAt: params.resume.resumeUploadedAt,
+        },
+        layouts: sanitizeLayoutsMap(baseRecord.portfolio.layouts),
+      });
+
+      const updatedPortraitMeta = stripUndefinedDeep(baseRecord.portraitMeta);
+
+      committedPayload = {
+        portfolio: updatedPortfolio,
+        customPortraitEnabled: baseRecord.customPortraitEnabled,
+        portraitMeta: updatedPortraitMeta,
+      };
+
+      const docPayload = {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        revision: nextRevision,
+        portfolio: updatedPortfolio,
+        customPortraitEnabled: baseRecord.customPortraitEnabled,
+        portraitMeta: updatedPortraitMeta,
+        updatedAt: serverTimestamp(),
+        updatedByUid: params.uid,
+      };
+
+      transaction.set(publicRef, docPayload);
+      transaction.set(draftRef, docPayload);
+      return nextRevision;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, publicPath, false);
+    throw new Error(classifyFirebaseError(error));
+  }
+
+  const publishedAt = new Date().toISOString();
+  const finalPayload = committedPayload ?? {
+    portfolio: params.fallbackRecord.portfolio,
+    customPortraitEnabled: params.fallbackRecord.customPortraitEnabled,
+    portraitMeta: params.fallbackRecord.portraitMeta,
+  };
+
+  return {
+    revision: committedRevision,
+    publishedAt,
+    record: {
+      version: 2,
+      savedAt: publishedAt,
+      portfolio: finalPayload.portfolio,
+      customPortraitEnabled: finalPayload.customPortraitEnabled,
+      portraitMeta: finalPayload.portraitMeta,
+    },
+  };
+}
+

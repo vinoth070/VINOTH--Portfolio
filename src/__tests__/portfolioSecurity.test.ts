@@ -3,11 +3,25 @@ import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_PORTFOLIO_PAYLOAD } from '../data/defaultPortfolio';
 import {
+  formatFileSize,
   isSafeAssetOrHttpUrl,
   isSafeHttpUrl,
   validateImageFile,
+  validatePdfBinary,
   validatePdfFile,
 } from '../lib/validators';
+import {
+  base64ToUint8,
+  extractCloudinaryResumePublicId,
+  extractFirestoreResumeId,
+  uint8ToBase64,
+} from '../lib/resumeService';
+import {
+  createSignedResumeUploadParams,
+  isValidCloudinaryResumePublicId,
+  validateServerResumeUploadMeta,
+} from '../../api/_lib/cloudinary';
+import { extractBearerToken } from '../../api/_lib/serverAuth';
 import {
   normalizeCloudRecord,
   PublishConflictError,
@@ -63,6 +77,74 @@ describe('Security Validators & XSS / URL Guards', () => {
       type: 'application/pdf',
     });
     expect(validatePdfFile(hugePdf)).toMatch(/10 MB/i);
+  });
+
+  it('validates PDF magic header (%PDF-), %%EOF tail, Windows empty MIME, and rejects corrupted/fake PDFs', async () => {
+    const validPdfPayload =
+      '%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\nstartxref\n9\n%%EOF\n';
+
+    // Valid PDF with standard application/pdf MIME
+    const validPdf = new File([validPdfPayload], 'Vinoth_Resume.pdf', {
+      type: 'application/pdf',
+    });
+    const okResult = await validatePdfBinary(validPdf);
+    expect(okResult.valid).toBe(true);
+    if (okResult.valid) {
+      expect(okResult.sha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(okResult.bytes.byteLength).toBeGreaterThan(64);
+    }
+
+    // Valid PDF when Windows/mobile browser emits empty MIME type ""
+    const windowsEmptyMimePdf = new File([validPdfPayload], 'Resume_Win.pdf', {
+      type: '',
+    });
+    expect(validatePdfFile(windowsEmptyMimePdf)).toBeNull();
+    const winResult = await validatePdfBinary(windowsEmptyMimePdf);
+    expect(winResult.valid).toBe(true);
+
+    // Renamed plain text / HTML disguised as .pdf (missing %PDF- signature)
+    const fakePdf = new File(
+      ['<html><body><script>alert(1)</script></body></html>'.repeat(3)],
+      'fake_resume.pdf',
+      { type: 'application/pdf' }
+    );
+    const fakeResult = await validatePdfBinary(fakePdf);
+    expect(fakeResult.valid).toBe(false);
+    if (!fakeResult.valid) {
+      expect(fakeResult.error).toMatch(/valid PDF/i);
+    }
+
+    // Corrupted / truncated PDF (has %PDF- header, >= 64 bytes, missing %%EOF trailer)
+    const truncatedPdf = new File(
+      ['%PDF-1.4\n' + 'A'.repeat(120)],
+      'truncated.pdf',
+      { type: 'application/pdf' }
+    );
+    const truncResult = await validatePdfBinary(truncatedPdf);
+    expect(truncResult.valid).toBe(false);
+    if (!truncResult.valid) {
+      expect(truncResult.error).toMatch(/corrupted|incomplete/i);
+    }
+
+    // Empty 0-byte PDF rejected
+    const emptyPdf = new File([], 'empty.pdf', { type: 'application/pdf' });
+    expect(validatePdfFile(emptyPdf)).toMatch(/empty/i);
+  });
+
+  it('round-trips PDF binary chunks through base64 without byte loss and validates firestore-resume refs', () => {
+    const sample = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 0, 255, 128, 10]);
+    const encoded = uint8ToBase64(sample);
+    const decoded = base64ToUint8(encoded);
+    expect(Array.from(decoded)).toEqual(Array.from(sample));
+
+    expect(isSafeAssetOrHttpUrl('firestore-resume://res_1795971541_abcd1234')).toBe(true);
+    expect(isSafeAssetOrHttpUrl('firestore-resume://bad/../../xss')).toBe(false);
+    expect(extractFirestoreResumeId('firestore-resume://res_1795971541_abcd1234')).toBe(
+      'res_1795971541_abcd1234'
+    );
+    expect(extractFirestoreResumeId('https://example.com/a.pdf')).toBeNull();
+    expect(formatFileSize(1536)).toBe('1.5 KB');
+    expect(formatFileSize(2 * 1024 * 1024)).toBe('2.00 MB');
   });
 });
 
@@ -197,5 +279,95 @@ describe('Static Verification of firestore.rules and storage.rules', () => {
     expect(storageRules).toContain('10 * 1024 * 1024');
     expect(storageRules).toContain('image/(jpeg|png|webp)');
     expect(storageRules).toContain("contentType == 'application/pdf'");
+  });
+
+  it('enforces /portfolio_resumes owner-only writes, ready-only public get, chunk immutability, and 10 MB cap', () => {
+    expect(firestoreRules).toContain('match /portfolio_resumes/{resumeId}');
+    expect(firestoreRules).toContain("existing().status == 'ready'");
+    expect(firestoreRules).toContain("data.contentType == 'application/pdf'");
+    expect(firestoreRules).toContain('data.sizeBytes <= 10485760');
+    expect(firestoreRules).toContain("existing().status == 'uploading'");
+    expect(firestoreRules).toContain("incoming().status == 'ready'");
+    expect(firestoreRules).toContain('match /chunks/{chunkId}');
+    expect(firestoreRules).toContain('allow update: if false;');
+    expect(firestoreRules).toContain("'resumePublicId'");
+  });
+});
+
+describe('Cloudinary Server-Side Signed Resume API Security', () => {
+  it('validates server-side PDF upload metadata and rejects non-PDF or >10MB inputs', () => {
+    expect(
+      validateServerResumeUploadMeta({
+        fileName: 'Vinoth_Resume.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 250_000,
+      }).valid
+    ).toBe(true);
+
+    expect(
+      validateServerResumeUploadMeta({
+        fileName: 'evil.html',
+        contentType: 'text/html',
+        sizeBytes: 500,
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateServerResumeUploadMeta({
+        fileName: 'too-big.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 11 * 1024 * 1024,
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateServerResumeUploadMeta({
+        fileName: 'tiny.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 10,
+      }).valid
+    ).toBe(false);
+  });
+
+  it('generates signed Cloudinary raw upload params with unique .pdf public_id and never leaks apiSecret', () => {
+    const signed = createSignedResumeUploadParams({
+      cloudName: 'demo-cloud',
+      apiKey: '123456789012345',
+      apiSecret: 'SUPER_SECRET_KEY_NEVER_EXPOSE',
+    });
+
+    expect(signed.cloudName).toBe('demo-cloud');
+    expect(signed.apiKey).toBe('123456789012345');
+    expect(signed.resourceType).toBe('raw');
+    expect(signed.overwrite).toBe('false');
+    expect(signed.uploadUrl).toBe(
+      'https://api.cloudinary.com/v1_1/demo-cloud/raw/upload'
+    );
+    expect(isValidCloudinaryResumePublicId(signed.publicId)).toBe(true);
+    expect(signed.signature).toMatch(/^[a-f0-9]{40}$/);
+    expect(JSON.stringify(signed)).not.toContain('SUPER_SECRET_KEY_NEVER_EXPOSE');
+  });
+
+  it('strictly restricts deletable Cloudinary publicIds and extracts only valid portfolio resume IDs', () => {
+    const validId = 'vinoth-portfolio/resumes/resume_1795971541000_0123456789abcdef.pdf';
+    expect(isValidCloudinaryResumePublicId(validId)).toBe(true);
+    expect(isValidCloudinaryResumePublicId('../other-folder/secret.pdf')).toBe(false);
+    expect(isValidCloudinaryResumePublicId('other-app/image.png')).toBe(false);
+
+    const cloudUrl = `https://res.cloudinary.com/demo/raw/upload/v1795971541/${validId}`;
+    expect(extractCloudinaryResumePublicId(cloudUrl)).toBe(validId);
+    expect(
+      extractCloudinaryResumePublicId('https://evil.example.com/raw/upload/a.pdf')
+    ).toBeNull();
+  });
+
+  it('extracts only structurally valid JWT Bearer tokens and excludes /api/* from Vercel SPA rewrite', () => {
+    expect(extractBearerToken(undefined)).toBeNull();
+    expect(extractBearerToken('Basic abc')).toBeNull();
+    expect(extractBearerToken('Bearer invalid')).toBeNull();
+    expect(extractBearerToken('Bearer aaa.bbb.ccc')).toBe('aaa.bbb.ccc');
+
+    const vercelConfig = readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8');
+    expect(vercelConfig).toContain('/((?!api/).*)');
   });
 });

@@ -313,4 +313,107 @@ describe('Vinoth Portfolio Firestore & Storage Security Rules', () => {
       deleteObject(ref(attackerStorage, 'portfolio/profile/avatar.png'))
     );
   });
+
+  it('enforces /portfolio_resumes rules: owner upload & finalize, public read ready only, deny non-owner & mutation', async () => {
+    await testEnv.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'admins', OWNER_UID), { role: 'owner' });
+    });
+
+    const ownerDb = testEnv
+      .authenticatedContext(OWNER_UID, {
+        email: OWNER_EMAIL,
+        email_verified: true,
+      })
+      .firestore();
+    const attackerDb = testEnv
+      .authenticatedContext(ATTACKER_UID, {
+        email: 'random@example.com',
+        email_verified: true,
+      })
+      .firestore();
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+
+    const resumeId = 'res_test_1795971541';
+    const metaRefOwner = doc(ownerDb, 'portfolio_resumes', resumeId);
+    const chunkRefOwner = doc(ownerDb, 'portfolio_resumes', resumeId, 'chunks', '0');
+
+    // Non-owner cannot create resume metadata
+    await assertFails(
+      setDoc(doc(attackerDb, 'portfolio_resumes', resumeId), {
+        fileName: 'evil.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 120,
+        chunkCount: 1,
+        sha256: 'a'.repeat(64),
+        status: 'uploading',
+        ownerUid: ATTACKER_UID,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Owner creates uploading metadata & chunk 0
+    await assertSucceeds(
+      setDoc(metaRefOwner, {
+        fileName: 'Vinoth_Resume.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 120,
+        chunkCount: 1,
+        sha256: 'a'.repeat(64),
+        status: 'uploading',
+        ownerUid: OWNER_UID,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(chunkRefOwner, {
+        index: 0,
+        data: 'JVBERi0xLjQ=',
+        ownerUid: OWNER_UID,
+        createdAt: serverTimestamp(),
+      })
+    );
+
+    // Public visitor CANNOT read while status == 'uploading'
+    await assertFails(getDoc(doc(anonDb, 'portfolio_resumes', resumeId)));
+    await assertFails(
+      getDoc(doc(anonDb, 'portfolio_resumes', resumeId, 'chunks', '0'))
+    );
+    // Collection LIST is denied for everyone
+    await assertFails(getDocs(collection(anonDb, 'portfolio_resumes')));
+
+    // Owner finalizes uploading -> ready
+    await assertSucceeds(
+      updateDoc(metaRefOwner, {
+        status: 'ready',
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Public visitor CAN now read ready metadata and chunk 0
+    await assertSucceeds(getDoc(doc(anonDb, 'portfolio_resumes', resumeId)));
+    await assertSucceeds(
+      getDoc(doc(anonDb, 'portfolio_resumes', resumeId, 'chunks', '0'))
+    );
+
+    // Finalized resume is terminally immutable (cannot revert or tamper)
+    await assertFails(
+      updateDoc(metaRefOwner, {
+        status: 'uploading',
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(chunkRefOwner, {
+        data: 'TAMPERED',
+      })
+    );
+
+    // Non-owner cannot delete; owner CAN delete during replacement/removal
+    await assertFails(deleteDoc(doc(attackerDb, 'portfolio_resumes', resumeId)));
+    await assertSucceeds(deleteDoc(chunkRefOwner));
+    await assertSucceeds(deleteDoc(metaRefOwner));
+  });
 });
+

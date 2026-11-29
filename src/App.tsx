@@ -7,6 +7,11 @@ import { ServicesSection } from './components/ServicesSection';
 import { ProjectsSection } from './components/ProjectsSection';
 import { ContactModal } from './components/ContactModal';
 import { ProjectPreviewModal } from './components/ProjectPreviewModal';
+import { ResumePreviewModal } from './components/ResumePreviewModal';
+import type {
+  CommittedResumeMeta,
+  PreviousResumeCleanup,
+} from './components/ResumeUploadCard';
 import { EditableSlot } from './components/EditableSlot';
 import {
   OwnerEditOverlay,
@@ -24,6 +29,7 @@ import {
 import { auth, isFirebaseConfigured } from './lib/firebase';
 import {
   fetchOwnerPrivateDraft,
+  persistResumeMetadataToCloud,
   publishPortfolioToCloud,
   PublishConflictError,
   savePrivateCloudDraft,
@@ -31,6 +37,7 @@ import {
   validatePortfolioForPublish,
   verifyOwnerAccess,
 } from './lib/firebasePortfolio';
+import { deleteCloudResume } from './lib/resumeService';
 import { applyTheme, getSavedTheme, type ThemeId } from './lib/theme';
 import {
   clampLayoutBox,
@@ -130,6 +137,19 @@ export default function App() {
   const [contactOpen, setContactOpen] = useState(false);
   const [previewProject, setPreviewProject] = useState<ProjectItem | null>(
     null
+  );
+  const [resumePreview, setResumePreview] = useState<{
+    url: string;
+    fileName: string;
+    sizeBytes?: number | null;
+  } | null>(null);
+
+  const handleOpenResumePreview = useCallback(
+    (url: string, fileName: string, sizeBytes?: number | null) => {
+      if (!url.trim()) return;
+      setResumePreview({ url, fileName, sizeBytes });
+    },
+    []
   );
 
   useEffect(() => {
@@ -575,6 +595,81 @@ export default function App() {
     [buildEditCloudPayload, editBaseRevision, isVerifiedOwner, ownerUser]
   );
 
+  const handleCommitResumeFromOverlay = useCallback(
+    async (
+      nextResume: CommittedResumeMeta,
+      previousToCleanup?: PreviousResumeCleanup
+    ) => {
+      if (!ownerUser || !isVerifiedOwner) {
+        throw new Error(
+          'Your owner session is no longer active. Sign in again to save your resume.'
+        );
+      }
+      const fallbackRecord = buildEditCloudPayload() ?? {
+        portfolio: publishedRecord.portfolio,
+        customPortraitEnabled: publishedRecord.customPortraitEnabled,
+        portraitMeta: publishedRecord.portraitMeta,
+      };
+      const result = await persistResumeMetadataToCloud({
+        resume: nextResume,
+        fallbackRecord,
+        uid: ownerUser.uid,
+      });
+      const resolved = await resolvePortfolioAssetRefs(result.record.portfolio);
+      setPublishedRecord(result.record);
+      setPublishedRevision(result.revision);
+      setCloudSource('firestore');
+      setPortfolio(resolved);
+      setEditBaseRevision(result.revision);
+      setEditRawDraft(prev =>
+        prev
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                resumeUrl: nextResume.resumeUrl,
+                resumeFileName: nextResume.resumeFileName,
+                resumeSizeBytes: nextResume.resumeSizeBytes,
+                resumePublicId: nextResume.resumePublicId ?? null,
+                resumeUploadedAt: nextResume.resumeUploadedAt,
+              },
+            }
+          : prev
+      );
+      setEditResolvedDraft(prev =>
+        prev
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                resumeUrl: nextResume.resumeUrl,
+                resumeFileName: nextResume.resumeFileName,
+                resumeSizeBytes: nextResume.resumeSizeBytes,
+                resumePublicId: nextResume.resumePublicId ?? null,
+                resumeUploadedAt: nextResume.resumeUploadedAt,
+              },
+            }
+          : prev
+      );
+
+      // Delete previous cloud resume ONLY AFTER Firestore commit succeeds
+      if (
+        previousToCleanup?.url &&
+        previousToCleanup.url !== nextResume.resumeUrl
+      ) {
+        void deleteCloudResume(previousToCleanup.url, previousToCleanup.publicId);
+      }
+    },
+    [
+      buildEditCloudPayload,
+      isVerifiedOwner,
+      ownerUser,
+      publishedRecord.customPortraitEnabled,
+      publishedRecord.portfolio,
+      publishedRecord.portraitMeta,
+    ]
+  );
+
   const handleRestoreEditDefaults = useCallback(async () => {
     const def = createDefaultDraftRecord();
     setUndoStack(prev =>
@@ -703,11 +798,19 @@ export default function App() {
             setPreviewDraft(resolvedDraft);
             window.scrollTo({ top: 0, behavior: 'auto' });
           }}
+          onPreviewResume={handleOpenResumePreview}
         />
         <OwnerAuthModal
           isOpen={authModalOpen}
           onClose={() => setAuthModalOpen(false)}
           onAuthenticated={handleOwnerAuthenticated}
+        />
+        <ResumePreviewModal
+          isOpen={Boolean(resumePreview)}
+          resumeUrl={resumePreview?.url ?? ''}
+          fileName={resumePreview?.fileName}
+          sizeBytes={resumePreview?.sizeBytes}
+          onClose={() => setResumePreview(null)}
         />
       </>
     );
@@ -779,6 +882,7 @@ export default function App() {
         skills={activePortfolio.skills}
         education={activePortfolio.education}
         onOpenContact={() => setContactOpen(true)}
+        onPreviewResume={handleOpenResumePreview}
         layouts={activePortfolio.layouts}
         activeBreakpoint={activeBreakpoint}
         editMode={activeEditingSlots}
@@ -896,6 +1000,8 @@ export default function App() {
           onStatus={(text, isError = false) =>
             setEditStatus({ text, isError })
           }
+          onCommitResume={handleCommitResumeFromOverlay}
+          onPreviewResume={handleOpenResumePreview}
         />
       )}
 
@@ -913,11 +1019,20 @@ export default function App() {
         isOpen={contactOpen}
         profile={activePortfolio.profile}
         onClose={() => setContactOpen(false)}
+        onPreviewResume={handleOpenResumePreview}
       />
 
       <ProjectPreviewModal
         project={previewProject}
         onClose={() => setPreviewProject(null)}
+      />
+
+      <ResumePreviewModal
+        isOpen={Boolean(resumePreview)}
+        resumeUrl={resumePreview?.url ?? ''}
+        fileName={resumePreview?.fileName}
+        sizeBytes={resumePreview?.sizeBytes}
+        onClose={() => setResumePreview(null)}
       />
     </main>
   );

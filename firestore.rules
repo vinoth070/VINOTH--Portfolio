@@ -64,7 +64,7 @@ service cloud.firestore {
           'servicesHeading', 'projectsHeading', 'footerText',
           'profileImageUrl', 'educationSummary', 'email', 'contactDestination',
           'location', 'linkedinUrl', 'githubUrl', 'extraSocials',
-          'resumeUrl', 'resumeFileName', 'resumeUploadedAt'
+          'resumeUrl', 'resumeFileName', 'resumeSizeBytes', 'resumePublicId', 'resumeUploadedAt'
         ]) &&
         profile.displayName is string && profile.displayName.size() >= 1 && profile.displayName.size() <= 80 &&
         profile.heroTagline is string && profile.heroTagline.size() <= 300 &&
@@ -81,6 +81,8 @@ service cloud.firestore {
         profile.extraSocials is list && profile.extraSocials.size() <= 12 &&
         profile.resumeUrl is string && profile.resumeUrl.size() <= 2048 &&
         profile.resumeFileName is string && profile.resumeFileName.size() <= 160 &&
+        (!('resumeSizeBytes' in profile) || profile.resumeSizeBytes == null || (profile.resumeSizeBytes is int && profile.resumeSizeBytes >= 0 && profile.resumeSizeBytes <= 10485760)) &&
+        (!('resumePublicId' in profile) || profile.resumePublicId == null || (profile.resumePublicId is string && profile.resumePublicId.size() <= 256)) &&
         (profile.resumeUploadedAt == null || (profile.resumeUploadedAt is string && profile.resumeUploadedAt.size() <= 64)) &&
         (!('heroHeading' in profile) || (profile.heroHeading is string && profile.heroHeading.size() <= 120)) &&
         (!('contactCtaLabel' in profile) || (profile.contactCtaLabel is string && profile.contactCtaLabel.size() <= 50)) &&
@@ -140,6 +142,31 @@ service cloud.firestore {
         data.updatedByUid == request.auth.uid;
     }
 
+    function isValidResumeMeta(data) {
+      return data is map &&
+        data.keys().hasAll(['fileName', 'contentType', 'sizeBytes', 'chunkCount', 'sha256', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['fileName', 'contentType', 'sizeBytes', 'chunkCount', 'sha256', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+        data.contentType == 'application/pdf' &&
+        data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 10485760 &&
+        data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 24 &&
+        data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$') &&
+        data.status in ['uploading', 'ready'] &&
+        data.ownerUid is string && isValidId(data.ownerUid) && data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidResumeChunk(data) {
+      return data is map &&
+        data.keys().hasAll(['index', 'data', 'ownerUid', 'createdAt']) &&
+        data.keys().hasOnly(['index', 'data', 'ownerUid', 'createdAt']) &&
+        data.index is int && data.index >= 0 && data.index < 24 &&
+        data.data is string && data.data.size() >= 1 && data.data.size() <= 720000 &&
+        data.ownerUid is string && isValidId(data.ownerUid) && data.ownerUid == request.auth.uid &&
+        data.createdAt == request.time;
+    }
+
     // --- Publicly Readable Published Portfolio ---
     match /portfolio_public/{docId} {
       allow get: if isValidId(docId) && docId == 'published';
@@ -188,6 +215,63 @@ service cloud.firestore {
         isAdmin();
 
       allow delete: if isVerifiedUser() && isValidId(docId) && docId == 'draft' && isAdmin();
+    }
+
+    // --- Validated PDF Resume Cloud Storage (Chunked Firestore Documents) ---
+    match /portfolio_resumes/{resumeId} {
+      allow get: if isValidId(resumeId) && (
+        (resource != null && existing().status == 'ready') ||
+        isAdmin()
+      );
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(resumeId) &&
+        isValidResumeMeta(incoming()) &&
+        incoming().status == 'uploading' &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(resumeId) &&
+        isValidResumeMeta(incoming()) &&
+        existing().status == 'uploading' &&
+        incoming().status == 'ready' &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().fileName == existing().fileName &&
+        incoming().contentType == existing().contentType &&
+        incoming().sizeBytes == existing().sizeBytes &&
+        incoming().chunkCount == existing().chunkCount &&
+        incoming().sha256 == existing().sha256 &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(resumeId) && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(resumeId) && isValidId(chunkId) && (
+          (
+            exists(/databases/$(database)/documents/portfolio_resumes/$(resumeId)) &&
+            get(/databases/$(database)/documents/portfolio_resumes/$(resumeId)).data.status == 'ready'
+          ) ||
+          isAdmin()
+        );
+        allow list: if false;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(resumeId) &&
+          isValidId(chunkId) &&
+          isValidResumeChunk(incoming()) &&
+          exists(/databases/$(database)/documents/portfolio_resumes/$(resumeId)) &&
+          get(/databases/$(database)/documents/portfolio_resumes/$(resumeId)).data.ownerUid == request.auth.uid &&
+          get(/databases/$(database)/documents/portfolio_resumes/$(resumeId)).data.status == 'uploading' &&
+          isAdmin();
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser() && isValidId(resumeId) && isValidId(chunkId) && isAdmin();
+      }
     }
 
     // --- Console-Managed Owner Allowlist (Zero Client Writes) ---

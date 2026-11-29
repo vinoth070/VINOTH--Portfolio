@@ -38,6 +38,8 @@ export interface ProfileData {
   extraSocials: SocialLinkItem[];
   resumeUrl: string;
   resumeFileName: string;
+  resumeSizeBytes?: number | null;
+  resumePublicId?: string | null;
   resumeUploadedAt: string | null;
 }
 

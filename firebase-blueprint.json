@@ -48,6 +48,102 @@
         "updatedByUid"
       ]
     },
+    "PortfolioResumeMeta": {
+      "title": "PortfolioResumeMeta",
+      "description": "Metadata document for a validated PDF resume stored in chunked Cloud Firestore subcollection documents.",
+      "type": "object",
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Sanitized original PDF file name."
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["application/pdf"],
+          "description": "Strict MIME type for uploaded resume files."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Exact byte size of the uploaded PDF (1 to 10485760 bytes)."
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of binary chunks stored in the chunks subcollection (1 to 24)."
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of the PDF binary content."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["uploading", "ready"],
+          "description": "Lifecycle status: only 'ready' resumes are publicly readable."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the portfolio owner who uploaded the resume."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the resume upload began."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the resume transitioned to ready."
+        }
+      },
+      "required": [
+        "fileName",
+        "contentType",
+        "sizeBytes",
+        "chunkCount",
+        "sha256",
+        "status",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortfolioResumeChunk": {
+      "title": "PortfolioResumeChunk",
+      "description": "Immutable base64-encoded binary slice of a PDF resume stored safely under Firestore's 1 MiB document limit.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "Zero-based sequential chunk index (0 to 23)."
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 720000,
+          "description": "Base64-encoded binary chunk payload."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner who wrote this chunk."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chunk was written."
+        }
+      },
+      "required": ["index", "data", "ownerUid", "createdAt"]
+    },
     "AdminRecord": {
       "title": "AdminRecord",
       "description": "Server- or Console-managed allowlist record granting owner privileges to a specific Firebase Auth UID.",
@@ -90,6 +186,14 @@
     "/portfolio_private/{docId}": {
       "schema": { "$ref": "#/entities/PortfolioDocument" },
       "description": "Owner-only private draft documents (docId: 'draft'). Never readable or writable by public visitors or non-owners."
+    },
+    "/portfolio_resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/PortfolioResumeMeta" },
+      "description": "PDF resume metadata records. Single-doc public GET allowed only when status == 'ready'; writes restricted to verified owner."
+    },
+    "/portfolio_resumes/{resumeId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PortfolioResumeChunk" },
+      "description": "Immutable PDF binary chunks linked to parent /portfolio_resumes/{resumeId}. Public GET only when parent status == 'ready'; writes restricted to verified owner while parent status == 'uploading'."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

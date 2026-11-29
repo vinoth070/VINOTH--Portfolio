@@ -16,6 +16,8 @@ export interface CloudUploadResult {
   size: number;
 }
 
+const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
+
 function sanitizeFileName(rawName: string): string {
   const cleaned = rawName
     .toLowerCase()
@@ -50,7 +52,9 @@ function buildStoragePath(
     case 'portrait':
       return `portfolio/portrait/${sanitizePathSegment(subKey || 'frame')}/${stamp}-${safeName}`;
     case 'resume':
-      return `portfolio/resume/${stamp}-${safeName}`;
+      return subKey
+        ? `portfolio/resume/${sanitizePathSegment(subKey)}/${stamp}-${safeName}`
+        : `portfolio/resume/${stamp}-${safeName}`;
   }
 }
 
@@ -61,6 +65,8 @@ export async function uploadBlobToCloudStorage(params: {
   contentType: string;
   subKey?: string;
   onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<CloudUploadResult> {
   if (!storage) {
     throw new Error(
@@ -77,16 +83,66 @@ export async function uploadBlobToCloudStorage(params: {
     params.subKey
   );
   const storageRef = ref(storage, storagePath);
+  const normalizedContentType =
+    params.scope === 'resume'
+      ? 'application/pdf'
+      : params.contentType || 'application/octet-stream';
 
   return new Promise<CloudUploadResult>((resolve, reject) => {
+    let settled = false;
+    const timeoutMs = params.timeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MS;
+
     const task = uploadBytesResumable(storageRef, params.blob, {
-      contentType: params.contentType,
+      contentType: normalizedContentType,
       cacheControl: 'public, max-age=31536000, immutable',
     });
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      params.signal?.removeEventListener('abort', onAbort);
+    };
+
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    const onAbort = () => {
+      task.cancel();
+      fail(new Error('Upload was cancelled.'));
+    };
+
+    if (params.signal?.aborted) {
+      task.cancel();
+      reject(new Error('Upload was cancelled.'));
+      return;
+    }
+    params.signal?.addEventListener('abort', onAbort, { once: true });
+
+    let timer = setTimeout(() => {
+      task.cancel();
+      fail(
+        new Error(
+          'Upload timed out while contacting Firebase Storage. Check your connection or Storage configuration.'
+        )
+      );
+    }, timeoutMs);
 
     task.on(
       'state_changed',
       (snapshot: UploadTaskSnapshot) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          task.cancel();
+          fail(
+            new Error(
+              'Upload stalled due to network interruption. Please retry.'
+            )
+          );
+        }, timeoutMs);
+
         if (params.onProgress && snapshot.totalBytes > 0) {
           const pct = Math.round(
             (snapshot.bytesTransferred / snapshot.totalBytes) * 100
@@ -95,19 +151,22 @@ export async function uploadBlobToCloudStorage(params: {
         }
       },
       error => {
-        reject(new Error(classifyFirebaseError(error)));
+        fail(new Error(classifyFirebaseError(error)));
       },
       async () => {
+        if (settled) return;
         try {
           const downloadUrl = await getDownloadURL(task.snapshot.ref);
+          settled = true;
+          cleanup();
           resolve({
             downloadUrl,
             storagePath,
-            contentType: params.contentType,
+            contentType: normalizedContentType,
             size: params.blob.size,
           });
         } catch (err) {
-          reject(new Error(classifyFirebaseError(err)));
+          fail(new Error(classifyFirebaseError(err)));
         }
       }
     );
@@ -138,7 +197,8 @@ export async function uploadPortfolioImage(
 
 export async function uploadPortfolioResume(
   file: File,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  signal?: AbortSignal
 ): Promise<CloudUploadResult> {
   const validationError = validatePdfFile(file);
   if (validationError) {
@@ -149,7 +209,9 @@ export async function uploadPortfolioResume(
     scope: 'resume',
     blob: file,
     fileName: file.name,
-    contentType: file.type,
+    contentType: 'application/pdf',
+    subKey: auth?.currentUser?.uid,
     onProgress,
+    signal,
   });
 }

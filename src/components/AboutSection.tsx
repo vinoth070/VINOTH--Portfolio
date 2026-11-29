@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { FileText, ExternalLink } from 'lucide-react';
+import { FileText, ExternalLink, Download, Loader2 } from 'lucide-react';
 import { FadeIn } from './FadeIn';
 import { AnimatedText } from './AnimatedText';
 import { ContactButton } from './ContactButton';
 import { EditableSlot } from './EditableSlot';
 import { ABOUT_3D_ASSETS } from '../data/defaultPortfolio';
+import { downloadResumePdf } from '../lib/resumeService';
 import { isSafeAssetOrHttpUrl, isSafeHttpUrl } from '../lib/validators';
 import { computeTypographyStyle, resolveLayoutBox } from '../lib/layoutRegistry';
 import type {
@@ -22,6 +23,11 @@ interface AboutSectionProps {
   skills: SkillItem[];
   education: EducationItem[];
   onOpenContact: () => void;
+  onPreviewResume?: (
+    url: string,
+    fileName: string,
+    sizeBytes?: number | null
+  ) => void;
   layouts?: Record<string, ResponsiveElementLayout>;
   activeBreakpoint: LayoutBreakpoint;
   editMode?: boolean;
@@ -58,6 +64,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
   skills,
   education,
   onOpenContact,
+  onPreviewResume,
   layouts,
   activeBreakpoint,
   editMode = false,
@@ -66,11 +73,35 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
   onCommitLayout,
   onLivePreviewBox,
 }) => {
+  const [downloadingResume, setDownloadingResume] = useState(false);
   const hasLinkedin = isSafeHttpUrl(profile.linkedinUrl);
   const hasGithub = isSafeHttpUrl(profile.githubUrl);
   const hasResume = isSafeAssetOrHttpUrl(profile.resumeUrl);
   const extraSocials = profile.extraSocials.filter(s => isSafeHttpUrl(s.url));
   const select = (target: EditTarget) => onSelectTarget?.(target);
+
+  const handleDownloadResume = async (
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    e.stopPropagation();
+    if (!hasResume || downloadingResume) return;
+    setDownloadingResume(true);
+    try {
+      await downloadResumePdf(
+        profile.resumeUrl,
+        profile.resumeFileName || 'resume.pdf'
+      );
+    } catch {
+      // Fall back to opening the preview modal which displays a clear retry/error notice
+      onPreviewResume?.(
+        profile.resumeUrl,
+        profile.resumeFileName || 'resume.pdf',
+        profile.resumeSizeBytes ?? null
+      );
+    } finally {
+      setDownloadingResume(false);
+    }
+  };
 
   const headingBox = resolveLayoutBox(layouts, 'about-heading', activeBreakpoint);
   const copyBox = resolveLayoutBox(layouts, 'about-copy', activeBreakpoint);
@@ -364,16 +395,37 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
                   </span>
 
                   {hasResume ? (
-                    <a
-                      href={profile.resumeUrl}
-                      download={profile.resumeFileName || undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[var(--theme-ink)] hover:opacity-65 transition-opacity"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>{profile.resumeFileName || 'Resume / CV'}</span>
-                    </a>
+                    <span className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPreviewResume?.(
+                            profile.resumeUrl,
+                            profile.resumeFileName || 'resume.pdf',
+                            profile.resumeSizeBytes ?? null
+                          )
+                        }
+                        title="Preview Resume PDF"
+                        className="inline-flex items-center gap-1.5 text-[var(--theme-ink)] hover:opacity-65 transition-opacity uppercase tracking-wider cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>{profile.resumeFileName || 'Resume / CV'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadResume}
+                        disabled={downloadingResume}
+                        aria-label="Download Resume PDF"
+                        title="Download Resume PDF"
+                        className="inline-flex items-center justify-center text-[var(--theme-muted)] hover:text-[var(--theme-ink)] transition-colors cursor-pointer disabled:opacity-45"
+                      >
+                        {downloadingResume ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-[var(--theme-subtle)]">
                       <FileText className="w-3.5 h-3.5" />

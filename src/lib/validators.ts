@@ -22,6 +22,8 @@ export function isSafeHttpUrl(value: string): boolean {
   }
 }
 
+const FIRESTORE_RESUME_REF_RE = /^firestore-resume:\/\/[a-zA-Z0-9_\-]{8,128}$/;
+
 export function isSafeAssetOrHttpUrl(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed) return false;
@@ -29,7 +31,8 @@ export function isSafeAssetOrHttpUrl(value: string): boolean {
     trimmed.startsWith('/assets/') ||
     trimmed.startsWith('/src/assets/') ||
     trimmed.startsWith('blob:') ||
-    trimmed.startsWith('idb://')
+    trimmed.startsWith('idb://') ||
+    FIRESTORE_RESUME_REF_RE.test(trimmed)
   ) {
     return true;
   }
@@ -63,16 +66,135 @@ export function validateImageFile(
   return null;
 }
 
+const ALLOWED_PDF_MIMES = new Set([
+  '',
+  'application/pdf',
+  'application/x-pdf',
+  'application/acrobat',
+  'application/vnd.pdf',
+  'text/pdf',
+  'text/x-pdf',
+  'application/octet-stream',
+]);
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function validatePdfFile(file: File): string | null {
-  if (file.size <= 0) return 'Selected PDF file is empty.';
+  if (!file) return 'No PDF file was selected.';
+  if (file.size <= 0) return 'Selected PDF file is empty (0 bytes).';
   if (file.size > MAX_UPLOAD_BYTES) {
-    return `PDF "${file.name}" exceeds the 10 MB size limit.`;
+    return `PDF "${file.name}" (${formatFileSize(file.size)}) exceeds the 10 MB maximum size limit.`;
   }
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-  if (file.type !== 'application/pdf' || ext !== 'pdf') {
-    return 'Only valid .pdf files are supported for the resume.';
+  const mime = (file.type || '').toLowerCase().trim();
+  if (ext !== 'pdf') {
+    return `"${file.name}" must have a .pdf file extension.`;
+  }
+  if (!ALLOWED_PDF_MIMES.has(mime)) {
+    return `"${file.name}" has an unsupported file format (${file.type}). Only PDF files are allowed.`;
   }
   return null;
+}
+
+function findAsciiSequence(
+  bytes: Uint8Array,
+  needle: string,
+  startOffset = 0,
+  endOffset = bytes.length
+): number {
+  const len = needle.length;
+  const maxStart = Math.min(endOffset, bytes.length) - len;
+  for (let i = Math.max(0, startOffset); i <= maxStart; i++) {
+    let matched = true;
+    for (let j = 0; j < len; j++) {
+      if (bytes[i + j] !== needle.charCodeAt(j)) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return i;
+  }
+  return -1;
+}
+
+async function computeSha256Hex(bytes: Uint8Array): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle?.digest) {
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', copy.buffer);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  // Deterministic 64-hex fallback only when Web Crypto subtle is unavailable
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < bytes.length; i++) {
+    h1 ^= bytes[i];
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= bytes[i] ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  const seed = `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}${bytes.length.toString(16).padStart(8, '0')}`;
+  return seed.repeat(3).slice(0, 64);
+}
+
+export async function validatePdfBinary(
+  file: File
+): Promise<
+  | { valid: true; bytes: Uint8Array; sha256: string }
+  | { valid: false; error: string }
+> {
+  const syncError = validatePdfFile(file);
+  if (syncError) {
+    return { valid: false, error: syncError };
+  }
+
+  let buffer: ArrayBuffer;
+  try {
+    buffer = await file.arrayBuffer();
+  } catch {
+    return {
+      valid: false,
+      error: 'Could not read the selected PDF file. Please try selecting it again.',
+    };
+  }
+
+  const bytes = new Uint8Array(buffer);
+  if (bytes.byteLength < 64) {
+    return {
+      valid: false,
+      error: 'This PDF file appears corrupted or incomplete (file is too small to be a valid PDF).',
+    };
+  }
+
+  // PDF 1.x/2.0 specification requires `%PDF-` signature within the first 1024 bytes
+  const headerIdx = findAsciiSequence(bytes, '%PDF-', 0, Math.min(1024, bytes.byteLength));
+  if (headerIdx === -1) {
+    return {
+      valid: false,
+      error: `"${file.name}" is not a valid PDF document (missing %PDF- file signature).`,
+    };
+  }
+
+  // Check for EOF marker near the end of the file (within last 4096 bytes) to detect truncated/corrupted PDFs
+  const tailStart = Math.max(0, bytes.byteLength - 4096);
+  const eofIdx = findAsciiSequence(bytes, '%%EOF', tailStart, bytes.byteLength);
+  if (eofIdx === -1) {
+    return {
+      valid: false,
+      error: `"${file.name}" appears corrupted or truncated (missing PDF end-of-file marker).`,
+    };
+  }
+
+  const sha256 = await computeSha256Hex(bytes);
+  return { valid: true, bytes, sha256 };
 }
 
 export function checkPortraitCompleteness(
@@ -265,6 +387,17 @@ export function validateImportedPortfolioJson(
         : '',
     resumeFileName:
       typeof p.resumeFileName === 'string' ? p.resumeFileName.slice(0, 160) : '',
+    resumeSizeBytes:
+      typeof p.resumeSizeBytes === 'number' &&
+      Number.isInteger(p.resumeSizeBytes) &&
+      p.resumeSizeBytes >= 0 &&
+      p.resumeSizeBytes <= MAX_UPLOAD_BYTES
+        ? p.resumeSizeBytes
+        : null,
+    resumePublicId:
+      typeof p.resumePublicId === 'string' && p.resumePublicId.trim().length > 0
+        ? p.resumePublicId.trim().slice(0, 256)
+        : null,
     resumeUploadedAt:
       typeof p.resumeUploadedAt === 'string' ? p.resumeUploadedAt : null,
   };

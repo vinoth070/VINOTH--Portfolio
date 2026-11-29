@@ -8,8 +8,6 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  FileText,
-  ExternalLink,
   CheckCircle2,
   AlertCircle,
   Download,
@@ -25,28 +23,24 @@ import {
 import {
   createDefaultDraftRecord,
   exportDraftJsonBundle,
-  resolveAssetRef,
   resolvePortfolioAssetRefs,
   restoreImportedBundle,
   type StoredDraftRecord,
 } from '../lib/localStore';
 import {
+  persistResumeMetadataToCloud,
   publishPortfolioToCloud,
   PublishConflictError,
   savePrivateCloudDraft,
   validatePortfolioForPublish,
 } from '../lib/firebasePortfolio';
-import {
-  uploadPortfolioImage,
-  uploadPortfolioResume,
-} from '../lib/storageService';
+import { uploadPortfolioImage } from '../lib/storageService';
+import { deleteCloudResume } from '../lib/resumeService';
 import { firebaseConfigMeta } from '../lib/firebase';
 import {
   checkPortraitCompleteness,
-  isSafeAssetOrHttpUrl,
   validateImageFile,
   validateImportedPortfolioJson,
-  validatePdfFile,
   type ValidatedImportBundle,
 } from '../lib/validators';
 import { VINOTH_REFERENCE_PHOTO_URL } from '../data/defaultPortfolio';
@@ -65,6 +59,11 @@ import {
   type PortraitMetaDraft,
 } from '../components/admin/PortraitManagerTab';
 import { ResolvedAssetImg } from '../components/admin/ResolvedAssetImg';
+import {
+  ResumeUploadCard,
+  type CommittedResumeMeta,
+  type PreviousResumeCleanup,
+} from '../components/ResumeUploadCard';
 
 interface AdminPageProps {
   initialRecord: StoredDraftRecord;
@@ -84,6 +83,11 @@ interface AdminPageProps {
   ) => void;
   onCloudDraftSaved: (record: StoredDraftRecord) => void;
   onPreviewDraft: (resolvedDraft: PortfolioPayload) => void;
+  onPreviewResume: (
+    url: string,
+    fileName: string,
+    sizeBytes?: number | null
+  ) => void;
 }
 
 type AdminTab =
@@ -111,6 +115,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   onPublished,
   onCloudDraftSaved,
   onPreviewDraft,
+  onPreviewResume,
 }) => {
   // Editable draft state
   const [profile, setProfile] = useState<ProfileData>(() =>
@@ -154,7 +159,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [status, setStatus] = useState<{ text: string; isError: boolean } | null>(
     () => (initialDraftError ? { text: initialDraftError, isError: true } : null)
   );
-  const [resolvedResumeUrl, setResolvedResumeUrl] = useState<string>('');
 
   // Modals
   const [confirmModal, setConfirmModal] = useState<{
@@ -206,21 +210,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [hasUnsavedChanges]);
-
-  // Resolve resume ref for preview download link
-  useEffect(() => {
-    let active = true;
-    if (!profile.resumeUrl) {
-      setResolvedResumeUrl('');
-      return;
-    }
-    resolveAssetRef(profile.resumeUrl).then(url => {
-      if (active) setResolvedResumeUrl(url);
-    });
-    return () => {
-      active = false;
-    };
-  }, [profile.resumeUrl]);
 
   const buildCurrentRecordPayload = useCallback((): Omit<
     StoredDraftRecord,
@@ -527,37 +516,37 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleUploadResume = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const err = validatePdfFile(file);
-    if (err) {
-      showStatus(err, true);
-      return;
+  const handleCommitResume = async (
+    nextResume: CommittedResumeMeta,
+    previousToCleanup?: PreviousResumeCleanup
+  ) => {
+    if (!ownerUser) {
+      throw new Error('Sign in as the portfolio owner to save resume changes.');
     }
-    setUploadProgress(0);
-    try {
-      const uploaded = await uploadPortfolioResume(file, pct =>
-        setUploadProgress(pct)
-      );
-      setProfile(prev => ({
-        ...prev,
-        resumeUrl: uploaded.downloadUrl,
-        resumeFileName: file.name,
-        resumeUploadedAt: new Date().toISOString(),
-      }));
-      setHasUnsavedChanges(true);
-      showStatus(
-        `Uploaded "${file.name}" to Firebase Storage. Click "Publish Live" to make it downloadable globally.`
-      );
-    } catch (uploadErr) {
-      showStatus(
-        uploadErr instanceof Error ? uploadErr.message : 'PDF upload failed.',
-        true
-      );
-    } finally {
-      setUploadProgress(null);
+    const result = await persistResumeMetadataToCloud({
+      resume: nextResume,
+      fallbackRecord: buildCurrentRecordPayload(),
+      uid: ownerUser.uid,
+    });
+    const resolved = await resolvePortfolioAssetRefs(result.record.portfolio);
+    setProfile(prev => ({
+      ...prev,
+      resumeUrl: nextResume.resumeUrl,
+      resumeFileName: nextResume.resumeFileName,
+      resumeSizeBytes: nextResume.resumeSizeBytes,
+      resumePublicId: nextResume.resumePublicId ?? null,
+      resumeUploadedAt: nextResume.resumeUploadedAt,
+    }));
+    setBaseRevision(result.revision);
+    setLastSavedAt(result.publishedAt);
+    onPublished(resolved, result.record, result.revision);
+
+    // Clean up replaced/deleted cloud resume ONLY AFTER Firestore commit succeeds
+    if (
+      previousToCleanup?.url &&
+      previousToCleanup.url !== nextResume.resumeUrl
+    ) {
+      void deleteCloudResume(previousToCleanup.url, previousToCleanup.publicId);
     }
   };
 
@@ -1795,94 +1784,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   Resume PDF Manager
                 </h3>
                 <p className="text-xs text-[#D7E2EA]/60 mt-1">
-                  Upload a .pdf up to 10 MB to Firebase Storage. After clicking
-                  Publish Live, visitors can download it from any device.
+                  Upload, preview, download, replace, or remove your PDF resume
+                  (up to 10 MB). Stored securely on Cloudinary and saved
+                  immediately to Firestore so visitors can view and download it
+                  on every device.
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#D7E2EA]/15 bg-[#0C0C0C] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <FileText className="w-8 h-8 text-[#BBCCD7] shrink-0" />
-                  <div>
-                    <p className="text-sm font-medium text-[#D7E2EA]">
-                      {profile.resumeFileName || 'No resume PDF uploaded yet'}
-                    </p>
-                    <p className="text-xs text-[#D7E2EA]/55">
-                      {profile.resumeUploadedAt
-                        ? `Uploaded on ${new Date(
-                            profile.resumeUploadedAt
-                          ).toLocaleString()}`
-                        : 'Visitors see "Resume (Pending)" until uploaded.'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  {isSafeAssetOrHttpUrl(profile.resumeUrl) &&
-                    resolvedResumeUrl && (
-                      <a
-                        href={resolvedResumeUrl}
-                        download={profile.resumeFileName || 'resume.pdf'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D7E2EA]/30 text-xs uppercase tracking-wider hover:bg-[#D7E2EA]/10"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Preview / Download</span>
-                      </a>
-                    )}
-
-                  <label className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-medium uppercase tracking-widest text-white cursor-pointer"
-                    style={{
-                      background:
-                        'linear-gradient(123deg, #18011F 7%, #B600A8 37%, #7621B0 72%, #BE4C00 100%)',
-                      outline: '1.5px solid white',
-                      outlineOffset: '-2px',
-                    }}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>
-                      {profile.resumeUrl ? 'Replace PDF' : 'Upload PDF'}
-                    </span>
-                    <input
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      onChange={handleUploadResume}
-                      className="sr-only"
-                    />
-                  </label>
-
-                  {profile.resumeUrl && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfirmModal({
-                          title: 'Remove Resume PDF?',
-                          message:
-                            'Clear the locally stored resume PDF from your draft?',
-                          confirmLabel: 'Remove',
-                          danger: true,
-                          onConfirm: () => {
-                            setProfile(prev => ({
-                              ...prev,
-                              resumeUrl: '',
-                              resumeFileName: '',
-                              resumeUploadedAt: null,
-                            }));
-                            setHasUnsavedChanges(true);
-                            setConfirmModal(null);
-                            showStatus('Resume cleared from draft.');
-                          },
-                        })
-                      }
-                      className="p-2 rounded-full border border-red-400/30 text-red-300 hover:bg-red-950/35 cursor-pointer"
-                      aria-label="Remove resume"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
+              <ResumeUploadCard
+                resumeUrl={profile.resumeUrl}
+                resumeFileName={profile.resumeFileName}
+                resumeSizeBytes={profile.resumeSizeBytes ?? null}
+                resumePublicId={profile.resumePublicId ?? null}
+                resumeUploadedAt={profile.resumeUploadedAt}
+                disabled={publishing || savingDraft}
+                onCommitResume={handleCommitResume}
+                onPreviewResume={onPreviewResume}
+                onStatus={showStatus}
+              />
             </div>
           )}
 

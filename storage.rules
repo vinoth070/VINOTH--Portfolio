@@ -13,10 +13,8 @@ service firebase.storage {
     }
 
     // Keep owner verification synchronized with firestore.rules.
-    // To switch owner identity on your own Firebase project, either:
-    //   1. Create /admins/{YOUR_OWNER_UID} in Firestore Console, OR
-    //   2. Create /portfolio_config/owner { ownerUid: "YOUR_OWNER_UID" } in Firestore Console, OR
-    //   3. Replace the bootstrapped email below with your verified Firebase Auth owner email.
+    // Note: If you use a named Firestore database instead of (default),
+    // either replace '(default)' below or rely on the verified email / UID rule.
     function isOwner() {
       return isVerifiedUser() && (
         firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) ||
@@ -70,7 +68,14 @@ service firebase.storage {
       allow delete: if isOwner();
     }
 
-    // Public downloadable portfolio resume PDF
+    // Public downloadable portfolio resume PDF (owner-scoped folder)
+    match /portfolio/resume/{ownerUid}/{fileName} {
+      allow read: if true;
+      allow create, update: if isOwner() && request.auth.uid == ownerUid && isAllowedPdf() && fileName.size() <= 160;
+      allow delete: if isOwner() && request.auth.uid == ownerUid;
+    }
+
+    // Legacy flat resume path support
     match /portfolio/resume/{fileName} {
       allow read: if true;
       allow create, update: if isOwner() && isAllowedPdf() && fileName.size() <= 160;

@@ -1,5 +1,17 @@
 import React, { useState } from 'react';
-import { X, Mail, MapPin, FileText, ExternalLink, AlertCircle } from 'lucide-react';
+import {
+  X,
+  Mail,
+  MapPin,
+  FileText,
+  ExternalLink,
+  AlertCircle,
+  Download,
+  Copy,
+  Check,
+  Loader2,
+} from 'lucide-react';
+import { downloadResumePdf } from '../lib/resumeService';
 import { isSafeAssetOrHttpUrl, isSafeHttpUrl } from '../lib/validators';
 import type { ProfileData } from '../types/portfolio';
 
@@ -7,17 +19,25 @@ interface ContactModalProps {
   isOpen: boolean;
   profile: ProfileData;
   onClose: () => void;
+  onPreviewResume?: (
+    url: string,
+    fileName: string,
+    sizeBytes?: number | null
+  ) => void;
 }
 
 export const ContactModal: React.FC<ContactModalProps> = ({
   isOpen,
   profile,
   onClose,
+  onPreviewResume,
 }) => {
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [message, setMessage] = useState('');
   const [formNotice, setFormNotice] = useState<string | null>(null);
+  const [emailCopied, setEmailCopied] = useState(false);
+  const [downloadingResume, setDownloadingResume] = useState(false);
 
   if (!isOpen) return null;
 
@@ -86,11 +106,39 @@ export const ContactModal: React.FC<ContactModalProps> = ({
 
         {/* Contact Details & Links */}
         <div className="flex flex-col gap-3 pb-6 mb-6 border-b border-[#D7E2EA]/15 text-sm">
-          <div className="flex items-center gap-2.5 text-[#D7E2EA]/85">
-            <Mail className="w-4 h-4 text-[#BBCCD7]" />
+          <div className="flex flex-wrap items-center gap-2.5 text-[#D7E2EA]/85">
+            <Mail className="w-4 h-4 text-[#BBCCD7] shrink-0" />
             <a href={`mailto:${profile.email}`} className="hover:underline">
               {profile.email}
             </a>
+            {profile.email && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(profile.email);
+                    setEmailCopied(true);
+                    setTimeout(() => setEmailCopied(false), 2000);
+                  } catch {
+                    setFormNotice(`Email address: ${profile.email}`);
+                  }
+                }}
+                aria-label="Copy email address"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#D7E2EA]/20 text-[11px] uppercase tracking-wider text-[#D7E2EA]/75 hover:text-white hover:border-[#D7E2EA]/50 transition-colors cursor-pointer"
+              >
+                {emailCopied ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-300" />
+                    <span className="text-emerald-300">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5 text-[#D7E2EA]/70">
@@ -153,16 +201,52 @@ export const ContactModal: React.FC<ContactModalProps> = ({
             </span>
 
             {hasResume ? (
-              <a
-                href={profile.resumeUrl}
-                download={profile.resumeFileName || 'resume.pdf'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-[#D7E2EA] hover:opacity-70"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>{profile.resumeFileName || 'Download Resume'}</span>
-              </a>
+              <span className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPreviewResume?.(
+                      profile.resumeUrl,
+                      profile.resumeFileName || 'resume.pdf',
+                      profile.resumeSizeBytes ?? null
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 text-[#D7E2EA] hover:opacity-70 uppercase tracking-wider cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>{profile.resumeFileName || 'Preview Resume'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={downloadingResume}
+                  onClick={async () => {
+                    setDownloadingResume(true);
+                    try {
+                      await downloadResumePdf(
+                        profile.resumeUrl,
+                        profile.resumeFileName || 'resume.pdf'
+                      );
+                    } catch (err) {
+                      setFormNotice(
+                        err instanceof Error
+                          ? err.message
+                          : 'Could not download resume PDF.'
+                      );
+                    } finally {
+                      setDownloadingResume(false);
+                    }
+                  }}
+                  aria-label="Download Resume PDF"
+                  title="Download Resume PDF"
+                  className="inline-flex items-center gap-1 text-[#BBCCD7] hover:text-white cursor-pointer disabled:opacity-45"
+                >
+                  {downloadingResume ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </span>
             ) : (
               <span className="text-[#D7E2EA]/45">Resume: Pending</span>
             )}

@@ -15,7 +15,6 @@ import {
   Check,
   AlertCircle,
   CheckCircle2,
-  FileText,
   Monitor,
   Smartphone,
   Tablet,
@@ -24,15 +23,11 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
-import {
-  uploadPortfolioImage,
-  uploadPortfolioResume,
-} from '../lib/storageService';
+import { uploadPortfolioImage } from '../lib/storageService';
 import {
   isSafeAssetOrHttpUrl,
   isSafeHttpUrl,
   validateImageFile,
-  validatePdfFile,
 } from '../lib/validators';
 import {
   getElementIdForTarget,
@@ -42,6 +37,11 @@ import {
 import { VINOTH_REFERENCE_PHOTO_URL } from '../data/defaultPortfolio';
 import { ResolvedAssetImg } from './admin/ResolvedAssetImg';
 import { LayoutControlsPanel } from './LayoutControlsPanel';
+import {
+  ResumeUploadCard,
+  type CommittedResumeMeta,
+  type PreviousResumeCleanup,
+} from './ResumeUploadCard';
 import type {
   EditTarget,
   EducationItem,
@@ -92,6 +92,15 @@ interface OwnerEditOverlayProps {
   onSignOut: () => Promise<void>;
   onOpenFullStudio: () => void;
   onStatus: (text: string, isError?: boolean) => void;
+  onCommitResume: (
+    next: CommittedResumeMeta,
+    previousToCleanup?: PreviousResumeCleanup
+  ) => Promise<void>;
+  onPreviewResume: (
+    url: string,
+    fileName: string,
+    sizeBytes?: number | null
+  ) => void;
 }
 
 export const OwnerEditOverlay: React.FC<OwnerEditOverlayProps> = ({
@@ -128,6 +137,8 @@ export const OwnerEditOverlay: React.FC<OwnerEditOverlayProps> = ({
   onSignOut,
   onOpenFullStudio,
   onStatus,
+  onCommitResume,
+  onPreviewResume,
 }) => {
   const [localProfile, setLocalProfile] = useState<ProfileData>(() =>
     structuredClone(draft.profile)
@@ -246,41 +257,19 @@ export const OwnerEditOverlay: React.FC<OwnerEditOverlayProps> = ({
     }
   };
 
-  const handleResumeUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>
+  const handleOverlayCommitResume = async (
+    next: CommittedResumeMeta,
+    previousToCleanup?: PreviousResumeCleanup
   ) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const err = validatePdfFile(file);
-    if (err) {
-      onStatus(err, true);
-      return;
-    }
-    setBusy(true);
-    setUploadProgress(0);
-    try {
-      const uploaded = await uploadPortfolioResume(file, pct =>
-        setUploadProgress(pct)
-      );
-      setLocalProfile(prev => ({
-        ...prev,
-        resumeUrl: uploaded.downloadUrl,
-        resumeFileName: file.name,
-        resumeUploadedAt: new Date().toISOString(),
-      }));
-      onStatus(
-        `Uploaded "${file.name}" to Firebase Storage. Click Apply, then Publish Live.`
-      );
-    } catch (uploadErr) {
-      onStatus(
-        uploadErr instanceof Error ? uploadErr.message : 'PDF upload failed.',
-        true
-      );
-    } finally {
-      setBusy(false);
-      setUploadProgress(null);
-    }
+    await onCommitResume(next, previousToCleanup);
+    setLocalProfile(prev => ({
+      ...prev,
+      resumeUrl: next.resumeUrl,
+      resumeFileName: next.resumeFileName,
+      resumeSizeBytes: next.resumeSizeBytes,
+      resumePublicId: next.resumePublicId ?? null,
+      resumeUploadedAt: next.resumeUploadedAt,
+    }));
   };
 
   const handleProjectImagesUpload = async (
@@ -1700,42 +1689,18 @@ export const OwnerEditOverlay: React.FC<OwnerEditOverlayProps> = ({
                   ))}
                 </div>
 
-                <div className="rounded-xl border border-[#D7E2EA]/15 bg-[#141414] p-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 text-[#BBCCD7] shrink-0" />
-                    <span className="text-xs truncate">
-                      {localProfile.resumeFileName || 'No PDF uploaded'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <label className="px-3 py-1 rounded-full border border-[#D7E2EA]/25 text-[11px] uppercase tracking-wider hover:bg-[#D7E2EA]/10 cursor-pointer">
-                      {localProfile.resumeUrl ? 'Replace PDF' : 'Upload PDF'}
-                      <input
-                        type="file"
-                        accept="application/pdf,.pdf"
-                        onChange={handleResumeUpload}
-                        className="sr-only"
-                      />
-                    </label>
-                    {localProfile.resumeUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLocalProfile({
-                            ...localProfile,
-                            resumeUrl: '',
-                            resumeFileName: '',
-                            resumeUploadedAt: null,
-                          })
-                        }
-                        className="p-1 text-red-300 cursor-pointer"
-                        aria-label="Clear PDF"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
+                <ResumeUploadCard
+                  compact
+                  resumeUrl={localProfile.resumeUrl}
+                  resumeFileName={localProfile.resumeFileName}
+                  resumeSizeBytes={localProfile.resumeSizeBytes ?? null}
+                  resumePublicId={localProfile.resumePublicId ?? null}
+                  resumeUploadedAt={localProfile.resumeUploadedAt}
+                  disabled={publishing || savingDraft}
+                  onCommitResume={handleOverlayCommitResume}
+                  onPreviewResume={onPreviewResume}
+                  onStatus={onStatus}
+                />
               </div>
             )}
 
