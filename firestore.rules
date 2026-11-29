@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Owner identity verification (never trusts client-provided isAdmin/role fields):
+    // 1. Console-managed /admins/{uid} allowlist document
+    // 2. Console-managed /portfolio_config/owner.ownerUid match
+    // 3. Bootstrapped verified owner email (email_verified MUST be true)
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/portfolio_config/owner) &&
+          get(/databases/$(database)/documents/portfolio_config/owner).data.ownerUid == request.auth.uid
+        ) ||
+        request.auth.token.email == 'kalikalivino17@gmail.com'
+      );
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidProfile(profile) {
+      return profile is map &&
+        profile.keys().hasAll([
+          'displayName', 'heroTagline', 'aboutHeading', 'aboutParagraph',
+          'bioText', 'profileImageUrl', 'educationSummary', 'email',
+          'contactDestination', 'location', 'linkedinUrl', 'githubUrl',
+          'extraSocials', 'resumeUrl', 'resumeFileName', 'resumeUploadedAt'
+        ]) &&
+        profile.keys().hasOnly([
+          'displayName', 'heroHeading', 'heroTagline', 'contactCtaLabel',
+          'navAboutLabel', 'navPriceLabel', 'navProjectsLabel', 'navContactLabel',
+          'showHeroSideModules',
+          'heroLeftLabel', 'heroLeftTitle', 'heroLeftSubtitle', 'heroLeftTags',
+          'heroRightLabel', 'heroRightTitle', 'heroRightSubtitle', 'heroRightTags',
+          'heroInteractionHint',
+          'aboutHeading', 'aboutParagraph', 'bioText',
+          'servicesHeading', 'projectsHeading', 'footerText',
+          'profileImageUrl', 'educationSummary', 'email', 'contactDestination',
+          'location', 'linkedinUrl', 'githubUrl', 'extraSocials',
+          'resumeUrl', 'resumeFileName', 'resumeUploadedAt'
+        ]) &&
+        profile.displayName is string && profile.displayName.size() >= 1 && profile.displayName.size() <= 80 &&
+        profile.heroTagline is string && profile.heroTagline.size() <= 300 &&
+        profile.aboutHeading is string && profile.aboutHeading.size() <= 100 &&
+        profile.aboutParagraph is string && profile.aboutParagraph.size() <= 1200 &&
+        profile.bioText is string && profile.bioText.size() <= 2000 &&
+        profile.profileImageUrl is string && profile.profileImageUrl.size() <= 2048 &&
+        profile.educationSummary is string && profile.educationSummary.size() <= 300 &&
+        profile.email is string && profile.email.size() <= 254 &&
+        profile.contactDestination is string && profile.contactDestination.size() <= 300 &&
+        profile.location is string && profile.location.size() <= 140 &&
+        profile.linkedinUrl is string && profile.linkedinUrl.size() <= 2048 &&
+        profile.githubUrl is string && profile.githubUrl.size() <= 2048 &&
+        profile.extraSocials is list && profile.extraSocials.size() <= 12 &&
+        profile.resumeUrl is string && profile.resumeUrl.size() <= 2048 &&
+        profile.resumeFileName is string && profile.resumeFileName.size() <= 160 &&
+        (profile.resumeUploadedAt == null || (profile.resumeUploadedAt is string && profile.resumeUploadedAt.size() <= 64)) &&
+        (!('heroHeading' in profile) || (profile.heroHeading is string && profile.heroHeading.size() <= 120)) &&
+        (!('contactCtaLabel' in profile) || (profile.contactCtaLabel is string && profile.contactCtaLabel.size() <= 50)) &&
+        (!('navAboutLabel' in profile) || (profile.navAboutLabel is string && profile.navAboutLabel.size() <= 30)) &&
+        (!('navPriceLabel' in profile) || (profile.navPriceLabel is string && profile.navPriceLabel.size() <= 30)) &&
+        (!('navProjectsLabel' in profile) || (profile.navProjectsLabel is string && profile.navProjectsLabel.size() <= 30)) &&
+        (!('navContactLabel' in profile) || (profile.navContactLabel is string && profile.navContactLabel.size() <= 30)) &&
+        (!('showHeroSideModules' in profile) || profile.showHeroSideModules is bool) &&
+        (!('heroLeftLabel' in profile) || (profile.heroLeftLabel is string && profile.heroLeftLabel.size() <= 60)) &&
+        (!('heroLeftTitle' in profile) || (profile.heroLeftTitle is string && profile.heroLeftTitle.size() <= 100)) &&
+        (!('heroLeftSubtitle' in profile) || (profile.heroLeftSubtitle is string && profile.heroLeftSubtitle.size() <= 120)) &&
+        (!('heroLeftTags' in profile) || (profile.heroLeftTags is list && profile.heroLeftTags.size() <= 8 && (profile.heroLeftTags.size() == 0 || (profile.heroLeftTags[0] is string && profile.heroLeftTags[0].size() <= 40)))) &&
+        (!('heroRightLabel' in profile) || (profile.heroRightLabel is string && profile.heroRightLabel.size() <= 60)) &&
+        (!('heroRightTitle' in profile) || (profile.heroRightTitle is string && profile.heroRightTitle.size() <= 100)) &&
+        (!('heroRightSubtitle' in profile) || (profile.heroRightSubtitle is string && profile.heroRightSubtitle.size() <= 220)) &&
+        (!('heroRightTags' in profile) || (profile.heroRightTags is list && profile.heroRightTags.size() <= 8 && (profile.heroRightTags.size() == 0 || (profile.heroRightTags[0] is string && profile.heroRightTags[0].size() <= 40)))) &&
+        (!('heroInteractionHint' in profile) || (profile.heroInteractionHint is string && profile.heroInteractionHint.size() <= 80)) &&
+        (!('servicesHeading' in profile) || (profile.servicesHeading is string && profile.servicesHeading.size() <= 80)) &&
+        (!('projectsHeading' in profile) || (profile.projectsHeading is string && profile.projectsHeading.size() <= 80)) &&
+        (!('footerText' in profile) || (profile.footerText is string && profile.footerText.size() <= 120));
+    }
+
+    function isValidPortfolioPayload(p) {
+      return p is map &&
+        p.keys().hasAll(['profile', 'skills', 'education', 'projects', 'services', 'activePortraitAssets', 'layouts']) &&
+        p.keys().hasOnly(['profile', 'skills', 'education', 'projects', 'services', 'activePortraitAssets', 'layouts']) &&
+        isValidProfile(p.profile) &&
+        p.skills is list && p.skills.size() <= 60 && (p.skills.size() == 0 || p.skills[0] is map) &&
+        p.education is list && p.education.size() <= 30 && (p.education.size() == 0 || p.education[0] is map) &&
+        p.projects is list && p.projects.size() <= 50 && (p.projects.size() == 0 || p.projects[0] is map) &&
+        p.services is list && p.services.size() <= 30 && (p.services.size() == 0 || p.services[0] is map) &&
+        (p.activePortraitAssets == null || (p.activePortraitAssets is map && p.activePortraitAssets.size() <= 65)) &&
+        (p.layouts is map && p.layouts.size() <= 150);
+    }
+
+    function isValidPortraitMeta(meta) {
+      return meta is map &&
+        meta.keys().hasAll(['label', 'referenceImageUrl', 'assets']) &&
+        meta.keys().hasOnly(['label', 'referenceImageUrl', 'assets']) &&
+        meta.label is string && meta.label.size() <= 80 &&
+        meta.referenceImageUrl is string && meta.referenceImageUrl.size() <= 2048 &&
+        meta.assets is map && meta.assets.size() <= 65;
+    }
+
+    function isValidPortfolioDoc(data) {
+      return data is map &&
+        data.keys().hasAll(['schemaVersion', 'revision', 'portfolio', 'customPortraitEnabled', 'portraitMeta', 'updatedAt', 'updatedByUid']) &&
+        data.keys().hasOnly(['schemaVersion', 'revision', 'portfolio', 'customPortraitEnabled', 'portraitMeta', 'updatedAt', 'updatedByUid']) &&
+        data.schemaVersion == 1 &&
+        data.revision is int && data.revision >= 1 && data.revision <= 10000000 &&
+        isValidPortfolioPayload(data.portfolio) &&
+        data.customPortraitEnabled is bool &&
+        isValidPortraitMeta(data.portraitMeta) &&
+        data.updatedAt == request.time &&
+        data.updatedByUid is string &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid;
+    }
+
+    // --- Publicly Readable Published Portfolio ---
+    match /portfolio_public/{docId} {
+      allow get: if isValidId(docId) && docId == 'published';
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(docId) &&
+        docId == 'published' &&
+        isValidPortfolioDoc(incoming()) &&
+        incoming().revision == 1 &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(docId) &&
+        docId == 'published' &&
+        isValidPortfolioDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemaVersion', 'revision', 'portfolio', 'customPortraitEnabled',
+          'portraitMeta', 'updatedAt', 'updatedByUid'
+        ]) &&
+        incoming().revision == existing().revision + 1 &&
+        isAdmin();
+
+      allow delete: if false;
+    }
+
+    // --- Owner-Only Private Drafts (Never Publicly Readable) ---
+    match /portfolio_private/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && docId == 'draft' && isAdmin();
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(docId) &&
+        docId == 'draft' &&
+        isValidPortfolioDoc(incoming()) &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(docId) &&
+        docId == 'draft' &&
+        isValidPortfolioDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemaVersion', 'revision', 'portfolio', 'customPortraitEnabled',
+          'portraitMeta', 'updatedAt', 'updatedByUid'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(docId) && docId == 'draft' && isAdmin();
+    }
+
+    // --- Console-Managed Owner Allowlist (Zero Client Writes) ---
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Locked Security Config (Rules-Internal Only) ---
+    match /portfolio_config/{configId} {
+      allow read, write: if false;
+    }
+  }
+}

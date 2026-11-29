@@ -1,0 +1,103 @@
+{
+  "entities": {
+    "PortfolioDocument": {
+      "title": "PortfolioDocument",
+      "description": "Versioned portfolio content and responsive visual layout state for published or owner-draft snapshots.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version number for forward-compatible migrations."
+        },
+        "revision": {
+          "type": "integer",
+          "description": "Monotonically increasing revision counter used for optimistic concurrency conflict detection."
+        },
+        "portfolio": {
+          "type": "object",
+          "description": "Typed PortfolioPayload containing profile, skills, education, projects, services, activePortraitAssets, and responsive layouts."
+        },
+        "customPortraitEnabled": {
+          "type": "boolean",
+          "description": "Whether the 59-asset custom Living Portrait set is active."
+        },
+        "portraitMeta": {
+          "type": "object",
+          "description": "Metadata and asset URLs for the custom Living Portrait set."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned timestamp of the latest update."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the authenticated owner who committed this revision."
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "revision",
+        "portfolio",
+        "customPortraitEnabled",
+        "portraitMeta",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server- or Console-managed allowlist record granting owner privileges to a specific Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["owner"],
+          "description": "Fixed owner role assigned only via Firebase Console or trusted Admin tooling."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when owner access was provisioned."
+        }
+      },
+      "required": ["role"]
+    },
+    "OwnerConfig": {
+      "title": "OwnerConfig",
+      "description": "Locked configuration document storing the configured owner UID, readable only inside Firestore security rules.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Primary Firebase Auth UID authorized to modify portfolio content."
+        }
+      },
+      "required": ["ownerUid"]
+    }
+  },
+  "firestore": {
+    "/portfolio_public/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioDocument" },
+      "description": "Publicly readable published portfolio document (docId: 'published'). Writable only by the verified portfolio owner."
+    },
+    "/portfolio_private/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioDocument" },
+      "description": "Owner-only private draft documents (docId: 'draft'). Never readable or writable by public visitors or non-owners."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Console-managed owner allowlist keyed by Firebase Auth UID. Client writes are unconditionally denied."
+    },
+    "/portfolio_config/{configId}": {
+      "schema": { "$ref": "#/entities/OwnerConfig" },
+      "description": "Locked security configuration referenced exclusively by Firestore rules. All client reads and writes are denied."
+    }
+  }
+}

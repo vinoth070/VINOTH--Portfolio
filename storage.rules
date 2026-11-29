@@ -1,0 +1,80 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Default deny everything
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Keep owner verification synchronized with firestore.rules.
+    // To switch owner identity on your own Firebase project, either:
+    //   1. Create /admins/{YOUR_OWNER_UID} in Firestore Console, OR
+    //   2. Create /portfolio_config/owner { ownerUid: "YOUR_OWNER_UID" } in Firestore Console, OR
+    //   3. Replace the bootstrapped email below with your verified Firebase Auth owner email.
+    function isOwner() {
+      return isVerifiedUser() && (
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) ||
+        (
+          firestore.exists(/databases/(default)/documents/portfolio_config/owner) &&
+          firestore.get(/databases/(default)/documents/portfolio_config/owner).data.ownerUid == request.auth.uid
+        ) ||
+        request.auth.token.email == 'kalikalivino17@gmail.com'
+      );
+    }
+
+    function isAllowedImage() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('^image/(jpeg|png|webp)$');
+    }
+
+    function isAllowedProjectImage() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('^image/(jpeg|png|webp|gif)$');
+    }
+
+    function isAllowedPdf() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType == 'application/pdf';
+    }
+
+    // Public portfolio profile photos
+    match /portfolio/profile/{fileName} {
+      allow read: if true;
+      allow create, update: if isOwner() && isAllowedImage() && fileName.size() <= 160;
+      allow delete: if isOwner();
+    }
+
+    // Public portfolio project gallery images
+    match /portfolio/projects/{projectId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isOwner() && isAllowedProjectImage() && projectId.size() <= 128 && fileName.size() <= 160;
+      allow delete: if isOwner();
+    }
+
+    // Public portfolio 59-asset living portrait frames
+    match /portfolio/portrait/{assetKey}/{fileName} {
+      allow read: if true;
+      allow create, update: if isOwner() && isAllowedImage() && assetKey.size() <= 64 && fileName.size() <= 160;
+      allow delete: if isOwner();
+    }
+
+    // Public downloadable portfolio resume PDF
+    match /portfolio/resume/{fileName} {
+      allow read: if true;
+      allow create, update: if isOwner() && isAllowedPdf() && fileName.size() <= 160;
+      allow delete: if isOwner();
+    }
+  }
+}

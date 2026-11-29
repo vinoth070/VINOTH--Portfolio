@@ -1,0 +1,386 @@
+VINOTH 3D PORTFOLIO — FULL-WIDTH HERO DESIGN, PRECISE EYE MASK FIX & CLICK-TO-EDIT OWNER MODE
+DEEP PROFESSIONAL MASTER IMPLEMENTATION PROMPT
+VERSION 2 — UPDATED REQUIREMENTS
+
+ROLE
+Work as a senior frontend engineer, UI/UX designer, image-compositing specialist, accessibility engineer, and Three.js/WebGL debugging specialist. You are editing my EXISTING Vinoth 3D Portfolio codebase. This is a targeted improvement task, not permission to redesign or rebuild the site.
+
+IMPORTANT: Inspect the real source code and assets first. Do not assume the framework, file names, component structure, image dimensions, eye implementation, or persistence system. Diagnose the actual causes before editing.
+
+============================================================
+1. EXACT SCOPE — THREE REQUIRED IMPROVEMENTS
+============================================================
+
+A. Fill the empty left and right spaces around my portrait with meaningful, balanced portfolio content/design. The portrait must remain large and prominent.
+B. Fix ONLY the eye cut-out/mask problem: the uncut white layer of the original eye is covering the moving black pupil/iris on leftward movement. Correct the eye-region mask/compositing so the complete moving eye detail remains visible naturally.
+C. Add a complete owner editing experience so I can click/tap existing text, images, and portfolio content and edit them directly or through a clear editor. Include save, cancel, restore, and appropriate persistence.
+
+Do not make unrelated changes.
+
+============================================================
+2. FIRST ACTION — INSPECT THE EXISTING CODEBASE
+============================================================
+
+Before writing code:
+- Inspect the complete project structure, framework, package scripts, dependencies, routes, components, styles, assets, state management, and current rendering pipeline.
+- Locate the exact hero section, portrait source image, eye cut-out asset(s), mask(s), overlay(s), pointer tracking logic, and all existing edit controls.
+- Identify whether the portrait and eyes use HTML images, CSS backgrounds, canvas, SVG, Three.js textures/planes, shaders, or a combination.
+- Determine the source image's intrinsic dimensions and the actual rendered dimensions.
+- Trace all transforms, cropping, clipping, object-fit/object-position, scale, coordinate conversions, and z-index/stacking contexts affecting the portrait and eyes.
+- Find where the white sclera/white eye region is represented in the original image and where the moving black pupil/iris is rendered.
+- Inspect existing content storage and authentication before implementing editor functionality.
+- Record the current appearance and behaviour so that unrelated features can be preserved.
+- Do not guess or fabricate code structure. Base every change on the actual files.
+
+============================================================
+3. HERO COMPOSITION — NO EMPTY SIDE SPACES
+============================================================
+
+PROBLEM
+My portrait is the main focus, but the left and right sides of the portrait/hero composition look unnecessarily blank. I want the side areas to contain meaningful content about me or tasteful design elements. They must not look empty or unfinished.
+
+REQUIRED VISUAL COMPOSITION
+- Keep the hero heading “Hi, I am Vinoth” at the top of the hero area.
+- Keep my portrait large, prominent, and close to its original first-version scale. Do not shrink it to make room for side content.
+- Keep the portrait as the central focal point.
+- Place meaningful, balanced content on BOTH the left and right sides of the portrait, using the available space intelligently.
+- Put the existing Contact Me button and relevant existing hero actions below the portrait/hero composition in a clear, consistent position.
+- The heading, side content, portrait, and CTA must look like one intentionally designed professional portfolio hero section.
+- Keep the background exactly as it currently is. Do not change its colour, image, gradient, texture, effects, or theme.
+
+SIDE CONTENT — USE EXISTING FACTS, DO NOT INVENT PERSONAL DETAILS
+Inspect the current portfolio content and reuse only information that is already present in the codebase or explicitly supplied by me. Suitable content, if already available, may include:
+- “Vinoth” / “About Me” / a short existing introduction.
+- Existing role, student/professional title, or current headline.
+- Existing skills and technology names.
+- Existing project highlights or project count, only if supported by the actual portfolio data.
+- Existing interests or focus areas, only if already stated.
+- Existing social links or contact actions.
+- Short decorative labels, technical keywords, small icons, lines, dots, orbit/ring elements, subtle cards, or abstract UI motifs that fit the current visual style.
+
+Do NOT invent:
+- Work experience, job titles, company names, degrees, awards, certifications, project statistics, skill proficiency, client numbers, or achievements.
+- Fake social handles, email addresses, phone numbers, URLs, or contact information.
+- Any unsupported claims about me.
+
+If there is not enough existing personal information to populate both sides, use tasteful non-factual visual design elements and short generic labels that do not claim personal achievements. Make all side text and design modules editable in owner edit mode.
+
+SIDE DESIGN QUALITY
+- Both sides should feel balanced, not necessarily identical.
+- Use the existing design language, typography, colours, spacing, and visual effects.
+- Side elements must support the portrait, not compete with or cover my face.
+- Keep sufficient breathing room between side content and portrait.
+- Use responsive positioning and layout rather than hardcoded coordinates that only work on one screen.
+- Side elements may use small text blocks, skill chips, thin connector lines, subtle decorative shapes, minimal cards, icons, or technical motifs.
+- Do not fill space with random paragraphs, meaningless placeholder text, excessive icons, or noisy decorations.
+- Keep all text readable and avoid tiny illegible labels.
+- Do not place critical text behind the portrait or crop it.
+- Do not let side content overlap the eyes, face, or important portrait details.
+- The central portrait must remain visually dominant.
+
+RESPONSIVE BEHAVIOUR
+- Large desktop: use a balanced three-part composition — left content/design, large central portrait, right content/design.
+- Standard laptop: retain the same hierarchy with proportionally tighter side spacing.
+- Tablet: rearrange side modules intelligently around or below the portrait while preserving the central focus.
+- Mobile: do not squeeze two side columns into unreadable narrow strips. Stack the side content in a deliberate order around the portrait, or use a compact arrangement that remains readable.
+- The portrait must remain large and maintain its aspect ratio on every breakpoint.
+- No horizontal scrolling, clipped side content, overlapping labels, or off-screen CTA.
+- Test short and tall viewports, narrow and wide widths, and browser zoom.
+
+HEADING AND CTA POSITION
+- “Hi, I am Vinoth” must remain near the top of the hero.
+- The portrait should sit immediately below the heading, with a deliberate controlled overlap around the lower part of the heading lettering only if that matches the existing intended design and remains readable.
+- Side content must align with the portrait's visual centre/available side space.
+- Contact Me and existing hero actions must remain clearly visible below the portrait or in the existing intended CTA area.
+- Do not solve spacing by shrinking the portrait.
+- Preserve all existing heading text, CTA labels, and destinations unless I explicitly request a content edit.
+
+============================================================
+4. EYE FIX — CORRECT THE WHITE LAYER / MASK ONLY
+============================================================
+
+CURRENT BUG — IMPORTANT, FOLLOW THIS DESCRIPTION EXACTLY
+The eye movement is already working. Do not rebuild the movement system.
+
+The original portrait contains the real eye, including its white sclera layer. A cut-out/overlay has been created so the black pupil/iris can move. However, the white layer of the original eye has not been cut/masked correctly. When the pupil/iris moves to the right, it looks mostly acceptable. When it moves to the LEFT, the uncut white part/layer of the original eye remains in front and covers part of the moving black pupil/iris. As a result, only part of the black pupil/iris is visible.
+
+The issue is NOT that the eye needs a new design or a different movement direction. The problem is the incomplete eye cut-out/mask and incorrect layer compositing. Correct the affected eye region so the intended moving eye component is visible across its full natural movement range.
+
+REQUIRED RESULT
+1. Inspect the exact original eye region in the source portrait and identify the white sclera pixels/region that are currently left unmasked or incorrectly layered.
+2. Identify which eye components are static and which are animated. Do not assume the whole eyeball should move.
+3. Correct the cut-out/mask so the original white sclera does not incorrectly cover the moving black pupil/iris during leftward movement.
+4. Preserve the natural eyelids, eye outline, surrounding skin, eyebrow, and other facial details. Do not cut away more of the face than necessary.
+5. Ensure the moving black pupil/iris is fully visible within the natural sclera/eyelid boundary when looking left, right, and at diagonal angles.
+6. Ensure the pupil/iris remains visually integrated into the original eye, not pasted on top as a separate-looking object.
+7. At neutral gaze, the eye should match the original portrait as closely as possible.
+8. Preserve the original eye's actual apparent size, colour, shape, proportions, and natural position.
+9. Keep the existing pointer tracking, direction mapping, smoothing, and movement timing because the movement itself is already functioning.
+10. Keep the movement constrained to the actual visible eye opening. Never allow the pupil/iris to move outside the natural eye boundary.
+11. Avoid a doubled pupil, doubled sclera, ghosting, white patch, black patch, rectangular cut-out, halo, jagged mask edge, seam, flicker, or tearing.
+12. If both eyes are animated, inspect and calibrate each one independently. Do not assume they have identical dimensions or masks.
+13. Correct only the eye mask/cut-out, layer order, and any directly necessary alignment/scale issue. Do not change the overall face, portrait, or unrelated animation.
+
+TECHNICAL DIAGNOSIS — REQUIRED
+Inspect:
+- The original portrait image and its actual pixel dimensions.
+- The exact crop/bounding box used for the eye.
+- Whether the eye cut-out includes the complete sclera region that must be revealed or whether the white sclera is still present in a foreground/static layer.
+- Whether the moving black pupil/iris is behind an unmasked original white layer due to incorrect z-index, render order, scene graph order, or compositing.
+- Alpha channel and transparency of the cut-out.
+- CSS clip-path, mask-image, SVG masks, canvas draw order, texture alpha, shader alpha, UV coordinates, or Three.js renderOrder/depthWrite/depthTest settings, as relevant to the actual implementation.
+- Whether the mask is offset or scaled differently from the portrait after responsive scaling.
+- Whether leftward movement exposes a region that the current cut-out failed to include.
+- Whether a parent container, transform origin, crop offset, or coordinate conversion causes the mask and moving pupil/iris to disagree.
+
+IMPLEMENTATION GUIDANCE
+- Define the eye opening/mask based on the original image's real eye boundaries, not an arbitrary large rectangle.
+- Expand or reshape the mask only as much as needed to include the missed white sclera region and allow the pupil/iris to move naturally.
+- Preserve eyelid boundaries and surrounding skin. The mask must not remove the upper/lower eyelids or create a visibly hollow eye.
+- Use a correct layer order: static face/eyelid details should remain natural, the sclera should be visible where required, and the moving pupil/iris should render in the intended position above the sclera and below any foreground eyelid detail that naturally overlaps it.
+- If the current implementation uses a cut-out image, update the cut-out asset or mask with accurate alpha rather than adding a second mismatched eye.
+- Keep mask coordinates tied to the source portrait coordinate system and apply the same scale/crop/transform mapping as the portrait.
+- Preserve anti-aliased edges and avoid hard rectangular boundaries.
+- Do not hide the problem by reducing the movement range, removing leftward gaze, covering the eye with another image, or disabling the interaction.
+- Reuse the existing animation loop and event handlers. Do not add duplicate requestAnimationFrame loops or duplicate pointer listeners.
+
+EYE ACCEPTANCE TESTS
+- Neutral gaze: the eye looks like the original portrait.
+- Looking right: the full intended black pupil/iris remains visible and natural.
+- Looking left: the white-layer masking bug is fixed; the black pupil/iris is not partially covered.
+- Looking diagonally: no clipping or mask mismatch.
+- Moving repeatedly left-to-right: no flicker, ghosting, tearing, or changing eye size.
+- Portrait resized responsively: eye mask remains perfectly aligned.
+- Blink/open-close behaviour, if present, continues to work.
+- Face identity and all non-eye facial details remain unchanged.
+
+============================================================
+5. OWNER EDIT MODE — CLICK/TAP TO EDIT THE EXISTING PORTFOLIO
+============================================================
+
+CORE REQUIREMENT
+I want to be able to edit the actual portfolio content myself from the website interface. When I intentionally enter owner edit mode, I should be able to click or tap the existing text, image, card, or content item and edit it. I should not need to manually search through source code for every small content change.
+
+This should be a practical, polished editing experience integrated into the existing website. Normal visitors must continue seeing the clean portfolio, not the editing interface.
+
+OWNER MODE ENTRY AND EXIT
+- Add a discreet owner-only entry point that fits the existing interface.
+- Do not add a large public admin button.
+- The owner must intentionally activate edit mode.
+- In normal visitor mode, all edit outlines, handles, inputs, menus, and editor panels must be hidden.
+- Provide a clear way to exit edit mode and return to the normal visitor view.
+- Inspect existing authentication/backend capabilities before choosing the access-control implementation.
+- Never hardcode passwords, API keys, secrets, or authentication tokens into frontend code.
+- Do not claim that a client-side password prompt is secure authentication.
+- If there is no secure backend, clearly label the implementation as local owner editing for this browser/device only, and explain the limitations. Do not fake server-side authentication or global publishing.
+
+CLICK-TO-EDIT INTERACTION
+When owner edit mode is active:
+- Clicking/tapping a text element should select that exact text field for editing.
+- Show a small contextual edit control or open a structured editor panel.
+- Allow inline editing where appropriate, without changing the public layout unexpectedly.
+- Clicking/tapping a portrait or portfolio image should open image editing/replacement controls.
+- Clicking/tapping a project card should allow editing its title, description, image, tags, links, and order.
+- Clicking/tapping a skill item should allow editing its label and category.
+- Clicking/tapping a social/contact item should allow editing its label and destination URL.
+- Clicking/tapping a side content module should allow editing its text, icon, link, or visibility.
+- Make the selected element obvious using a subtle outline or selection indicator only while edit mode is active.
+- Do not make the entire page contenteditable in an uncontrolled way. Each editable field must be explicitly mapped to a typed data field and saved safely.
+- Avoid accidental clicks navigating away while edit mode is active.
+- Keep the editing controls accessible by keyboard as well as mouse/touch.
+
+EDITABLE CONTENT — COVER ALL EXISTING PORTFOLIO CONTENT
+Where the corresponding content exists in the project, support editing:
+- Hero heading “Hi, I am Vinoth” and introductory text.
+- Profile/portrait image and supported image assets.
+- Left and right hero side text, labels, skill chips, icons, and decorative module visibility.
+- About section title, paragraphs, and profile details.
+- Skills, technology names, categories, and ordering.
+- Project titles, descriptions, screenshots/images, tags, URLs, GitHub/demo links, and ordering.
+- Experience, education, certifications, achievements, and dates, only where those sections already exist.
+- Contact section text, email/phone/contact links if present, and form labels.
+- Contact Me button text and destination.
+- Social links, labels, and URLs.
+- Navigation labels and section visibility/order, if the current architecture supports this safely.
+- Existing section titles and descriptive text.
+- Footer text, links, and copyright label.
+- Other visible portfolio content that is currently part of the site.
+
+IMAGE EDITING
+- Let me select/replace supported image fields from the editor.
+- Show a preview before applying the replacement.
+- Validate supported image formats (for example PNG, JPEG, WebP) and reasonable file size.
+- Preserve aspect ratio and provide a sensible crop/position control if appropriate.
+- Do not silently replace my profile image with a generated or unrelated image.
+- Keep the original image available as a restore option.
+- If image files are stored locally in browser storage, explain that they may not transfer to another device and may be limited by browser storage quota.
+- Do not claim uploaded images are publicly hosted unless a real upload backend exists.
+
+EDITOR FEATURES
+Provide:
+- Save changes.
+- Cancel current edit.
+- Preview changes.
+- Restore default/original content.
+- Add, edit, delete, and reorder repeated items such as projects and skills.
+- Show clear validation messages for invalid URLs or missing required values.
+- Show success/error feedback after save.
+- Warn before discarding unsaved edits.
+- Provide a confirmation step before restoring all defaults.
+- Support undo for the current editing session if feasible.
+- Keep editor controls responsive and keyboard accessible.
+- Ensure the editor panel does not obscure the selected content unnecessarily.
+- Keep the public portfolio layout unchanged when edit mode is off.
+
+DATA MODEL AND PERSISTENCE
+- Inspect existing data flow and use the project's existing patterns.
+- Prefer a central typed portfolio content model/configuration object rather than hardcoding content across unrelated components.
+- Separate default content, edited content, editor state, and persistence logic.
+- If the project uses TypeScript, define proper interfaces/types for all editable content.
+- Safely validate and normalize loaded content.
+- Fall back to original defaults if stored data is invalid or unavailable.
+- Add a data schema version if appropriate.
+- Avoid destructive overwrites and partial-save corruption.
+- If localStorage or IndexedDB is used, handle unavailable storage, quota errors, and malformed stored data.
+- If a real backend exists, reuse it and its actual authentication/authorization rules.
+- If a backend does not exist, implement only a clearly described local persistence option. Do not pretend edits are globally published.
+- Clearly distinguish “Save on this device” from “Publish to website” if publishing is not implemented.
+- Never expose private credentials in client bundles.
+
+SECURITY AND CONTENT SAFETY
+- Render edited text as text, not arbitrary executable HTML.
+- Sanitize/validate URLs and reject unsafe schemes.
+- Do not allow editor inputs to inject scripts or event handlers.
+- Validate uploaded image MIME type and file extension; do not accept executable files.
+- Protect owner editing using the strongest approach supported by the actual project architecture.
+- Clearly document any security limitation if only client-side/local editing is possible.
+
+============================================================
+6. STRICT PRESERVATION RULES
+============================================================
+
+Do NOT:
+- Rebuild the portfolio from scratch.
+- Replace the current framework or migrate the project.
+- Change the existing background, theme, background effects, or overall colour palette.
+- Shrink the central portrait to create side space.
+- Stretch, squash, or distort the portrait.
+- Change my face, identity, facial proportions, skin tone, hairstyle, moustache, beard, or expression.
+- Replace my portrait with another person or an AI-generated face.
+- Change the eye movement system that is already working, except for directly required mask/compositing corrections.
+- Remove leftward eye movement to hide the white-layer bug.
+- Leave the original white eye layer covering the moving black pupil/iris.
+- Add a second mismatched eye or duplicate eye overlay.
+- Add random invented personal details to fill side spaces.
+- Add meaningless placeholder text or noisy decorations.
+- Change unrelated sections, navigation, typography, project content, footer, or existing interactions.
+- Remove existing features or links.
+- Add unnecessary dependencies or duplicate animation loops/event listeners.
+- Expose secrets or pretend local browser storage is secure or globally published.
+- Claim tests passed unless they were actually executed successfully.
+
+Only implement:
+1. Balanced meaningful left/right hero side content/design while keeping the portrait large.
+2. Correct eye-region mask/cut-out/compositing so the original white layer no longer blocks the moving pupil/iris on leftward movement.
+3. Complete click/tap owner edit mode for existing portfolio text, images, and content.
+
+============================================================
+7. IMPLEMENTATION SEQUENCE
+============================================================
+
+Follow this order:
+1. Inspect the complete codebase and relevant assets.
+2. Identify the current hero structure and measure the portrait's actual rendered size.
+3. Identify available verified personal content that can populate the left and right side areas.
+4. Plan a balanced responsive hero composition without reducing the portrait.
+5. Trace the eye source image, cut-out, alpha mask, and layer order.
+6. Reproduce the leftward movement bug and identify exactly which white pixels/layer cover the pupil/iris.
+7. Correct only the necessary mask/compositing/alignment issue.
+8. Inspect current data architecture and persistence/authentication.
+9. Implement click/tap editing mapped to typed portfolio content.
+10. Add save/cancel/preview/restore and honest persistence behaviour.
+11. Verify normal visitor mode is unchanged apart from the requested design improvements.
+12. Run project checks and test the actual rendered website at multiple viewport sizes.
+13. Review the final diff and remove accidental unrelated changes.
+
+Do not stop after writing a plan. Implement the changes in the existing project if the environment allows it. If a requirement cannot be completed because a source asset, backend, or credential is genuinely missing, state exactly what is missing and do not fake the result.
+
+============================================================
+8. REQUIRED ACCEPTANCE TESTS
+============================================================
+
+HERO / SIDE CONTENT
+[ ] Portrait remains large and central.
+[ ] Left side is not an empty blank area; it contains balanced, meaningful existing content or tasteful non-factual design elements.
+[ ] Right side is not an empty blank area; it contains balanced, meaningful existing content or tasteful non-factual design elements.
+[ ] No personal facts, statistics, skills, awards, or links were invented.
+[ ] Side content does not cover the portrait or compete with the face.
+[ ] “Hi, I am Vinoth” remains at the top and readable.
+[ ] Portrait is immediately below/controlled-overlapping the heading as specified.
+[ ] Contact Me and existing actions remain in the correct lower hero position.
+[ ] Background and overall visual identity are unchanged.
+[ ] Desktop, laptop, tablet, and mobile layouts are checked.
+[ ] No overflow, clipping, or accidental overlap.
+
+EYE
+[ ] Original eye region and current mask have been inspected.
+[ ] The unmasked/uncut white sclera region causing the bug has been identified.
+[ ] The eye mask/cut-out has been corrected only as much as necessary.
+[ ] Neutral gaze matches the original eye.
+[ ] Right gaze remains correct.
+[ ] Left gaze now shows the full intended black pupil/iris without the white layer covering it.
+[ ] Diagonal gaze remains correct.
+[ ] No duplicate eye, ghosting, visible patch, jagged mask, or flicker.
+[ ] Existing eye movement and blink behaviour still work.
+[ ] Eye alignment remains correct when the portrait resizes.
+
+OWNER EDIT MODE
+[ ] Owner can intentionally enter and exit edit mode.
+[ ] Normal visitors do not see edit controls.
+[ ] Clicking/tapping existing text opens the correct editor.
+[ ] Clicking/tapping images opens image replacement/preview controls.
+[ ] Hero side content can be edited.
+[ ] Existing sections and content fields can be edited.
+[ ] Projects and skills can be added, edited, deleted, and reordered where applicable.
+[ ] Save, cancel, preview, and restore-default actions work.
+[ ] Validation and unsaved-change warnings work.
+[ ] Stored changes reload correctly according to the documented persistence method.
+[ ] No secret is exposed in frontend source.
+[ ] Edited text and links are rendered safely.
+[ ] Visitor mode remains clean and functional.
+
+CODE QUALITY
+[ ] Existing type-check command run, if available.
+[ ] Existing lint command run, if available.
+[ ] Existing tests run, if available.
+[ ] Production build run, if available.
+[ ] Browser console checked.
+[ ] WebGL/Three.js errors checked, if applicable.
+[ ] No duplicate listeners or animation loops introduced.
+[ ] No unrelated files or features changed.
+
+============================================================
+9. FINAL REPORT — BE HONEST AND SPECIFIC
+============================================================
+
+After implementation, report:
+1. Hero layout root cause and what changed.
+2. What verified content/design was placed on the left and right sides.
+3. Confirmation that the portrait was not reduced.
+4. Eye bug root cause: specifically identify the white sclera pixels/layer/mask issue.
+5. Exact mask/compositing correction made and files/assets changed.
+6. Confirmation that left, right, and diagonal eye movement were tested.
+7. Owner edit mode entry method and how click/tap editing works.
+8. List of editable content types.
+9. Where edits and replacement images are stored.
+10. Whether edits are local to one browser/device or published through a real backend.
+11. Test results in a table using PASSED / FAILED / NOT RUN.
+12. Any remaining limitation or required external setup.
+
+FINAL EXECUTION COMMAND
+Now inspect my existing Vinoth 3D Portfolio project and implement ONLY these three improvements:
+(1) Fill both sides of my large central portrait with balanced, professional, editable portfolio content/design using only verified existing information or non-factual decorative elements. Keep “Hi, I am Vinoth” at the top, the portrait large below/partly layered with it as specified, and Contact Me below the portrait.
+(2) Fix the eye cut-out/mask specifically: the original uncut white sclera layer currently covers part of the moving black pupil/iris when the eye moves left. Correct the mask and compositing so the complete intended pupil/iris remains visible naturally in every direction. The movement already works; preserve it.
+(3) Add an owner-only click/tap editing experience so I can select and edit the existing text, images, side content, projects, skills, links, and other portfolio details, with save/cancel/preview/restore and clearly explained persistence.
+
+Preserve my identity, original portrait, background, existing visual style, and all unrelated functionality. Do not shrink the portrait, invent facts, redesign the whole site, or rebuild it. Diagnose the actual code and assets, make the smallest reliable changes, test the results, and report honestly.

@@ -1,0 +1,628 @@
+VINOTH 3D PORTFOLIO
+PROFESSIONAL MASTER PROMPT
+TECHNICAL IMPLEMENTATION + VISUAL REFINEMENT + 3D EYE-RENDERING CORRECTION + REGRESSION TESTING
+
+PROJECT: Existing Vinoth 3D Portfolio
+CHANGE TYPE: Precision refinement of the existing codebase
+STACK: Inspect and preserve the actual existing React, TypeScript, Tailwind, Three.js/WebGL and animation architecture.
+PRIMARY RULE: Modify only the requested areas. Do not redesign or rebuild the website.
+
+======================================================================
+0. ROLE AND PRIMARY OBJECTIVE
+======================================================================
+
+Act as a senior frontend engineer, React/TypeScript developer, Three.js/WebGL graphics engineer, UI implementation specialist, animation engineer, and QA engineer.
+
+Inspect the actual existing project before editing. Identify the exact components, styles, assets, scene graph, shaders, textures, masks, animation loops, event handlers, and layout rules responsible for the requested changes.
+
+Implement the changes directly in the existing project. Do not merely explain what should be changed. Do not generate a new website or replace the existing implementation with a template.
+
+The required result is:
+1. The entire website background is pure white (#FFFFFF).
+2. About, Pricing, Projects, and Contact navigation labels are black (#000000).
+3. The hero heading displays the complete text “Hi, I am Vinoth” at a slightly smaller size, without clipping.
+4. The existing 3D face is positioned below the heading.
+5. The complete visible eye moves naturally and synchronously in every supported gaze direction. The current partial-eye/stationary-lower-region glitch must be corrected at its technical root cause.
+
+Everything not explicitly listed above must remain unchanged.
+
+Do not claim that the result is bug-free simply because code was edited. Run the available checks, test the relevant visual states, and report results honestly.
+
+======================================================================
+1. NON-NEGOTIABLE PRESERVATION RULES
+======================================================================
+
+- Continue from the existing project and existing source files.
+- Do not scaffold, rebuild, or redesign the application.
+- Do not replace the existing 3D face with a different model, avatar, stock image, or generated person.
+- Preserve Vinoth's existing facial identity, proportions, hairstyle, facial hair, and visual appearance.
+- Preserve the current page structure, section order, content, assets, project cards, links, and interactions.
+- Preserve the existing About, Pricing, Projects, Contact, and footer sections.
+- Preserve the existing navigation destinations and behaviour.
+- Preserve the existing gaze interaction model and supported gaze directions, including the current 16-direction system if that is what the project uses.
+- Preserve existing eye open/close and blink behaviour.
+- Preserve responsive behaviour and all unrelated animations.
+- Do not remove existing owner-editing functionality or other features.
+- Do not change unrelated typography, colours, spacing, or components.
+- Do not add new sections, decorative elements, or features.
+- Do not replace the existing rendering engine.
+- Do not install new dependencies unless genuinely necessary.
+- Prefer the smallest safe code diff.
+- Reuse existing components, hooks, utilities, tokens, and animation systems.
+- Do not introduce duplicate render loops, timers, event listeners, or competing state controllers.
+- Do not silence TypeScript errors with broad `any` casts or disabled checks.
+- Do not use fake placeholder implementations.
+- Do not claim a test passed unless it was actually executed.
+
+======================================================================
+2. PHASE ONE — PROJECT INSPECTION AND BASELINE
+======================================================================
+
+Before editing, inspect the actual repository.
+
+Identify:
+- Main application entry point and page composition.
+- Header/navigation component.
+- Hero section component.
+- Global body/root styles and background tokens.
+- The component that positions and renders the 3D face.
+- Three.js scene, camera, renderer, meshes, materials, and textures.
+- Eye geometry, iris, pupil, eyelids, masks, image layers, and shaders.
+- Gaze tracking calculations and pointer-coordinate mapping.
+- Existing blink/open-close logic.
+- Animation scheduling and cleanup.
+- Responsive breakpoints and layout constraints.
+
+Trace the actual rendering architecture. Determine whether the eye is made from meshes, textured planes, sprites, image sequences, Canvas textures, CSS transforms, shader UV movement, masks, or a combination. Do not assume.
+
+Record the existing build/type-check/lint status and any pre-existing errors. Observe the current layout and eye behaviour before changing code. Distinguish pre-existing issues from regressions introduced by this task.
+
+======================================================================
+3. PHASE TWO — ENTIRE WEBSITE BACKGROUND TO PURE WHITE
+======================================================================
+
+EXACT REQUIRED COLOUR:
+- HEX: #FFFFFF
+- RGB: 255, 255, 255
+
+Make the complete website background consistently pure white.
+
+Inspect all relevant background layers:
+- `html`, `body`, and root application wrapper.
+- Main page/container wrappers.
+- Header and navigation background.
+- Hero section.
+- Areas behind and around the 3D portrait.
+- About section.
+- Pricing section.
+- Projects section.
+- Contact section.
+- Footer.
+- Empty spacing between sections.
+- Pseudo-elements and decorative background layers.
+- Nested wrappers that may expose a different parent background.
+- Tablet and mobile-specific styles.
+
+Remove unintended:
+- Dark patches.
+- Grey patches.
+- Off-white areas.
+- Unwanted gradients.
+- Background seams.
+- Rectangular background blocks.
+- Transparent-looking gaps that reveal a different colour.
+- Inconsistent strips at section boundaries.
+
+Implementation requirements:
+- Use the existing global background token or theme variable if one exists.
+- If Tailwind controls the background, update the correct existing classes and remove contradictory classes.
+- If CSS variables are used, update the relevant shared variable rather than scattering overrides.
+- Check specificity and inherited styles.
+- Avoid repeated `!important` declarations as a shortcut.
+- Do not add competing background rules.
+- Preserve foreground content, cards, project images, buttons, icons, and other intentional component surfaces.
+- Do not make the 3D face invisible or wash out its texture.
+- Do not create a white rectangle behind the face.
+- The visible website background—not every foreground component—must be uniformly white.
+
+Acceptance criteria:
+- The page background visibly reads as #FFFFFF throughout.
+- No unintended grey, dark, off-white, or mismatched patches remain.
+- No accidental strips or seams appear between sections.
+- White background works on desktop, tablet, and mobile.
+- Existing content remains visible and functional.
+
+======================================================================
+4. PHASE THREE — NAVIGATION LABELS TO BLACK
+======================================================================
+
+Change only the normal text colour of these top navigation labels:
+- About
+- Pricing
+- Projects
+- Contact
+
+Exact colour: #000000.
+
+Preserve:
+- Existing font family.
+- Font size.
+- Font weight.
+- Letter spacing.
+- Text casing.
+- Alignment.
+- Navigation position and height.
+- Horizontal spacing.
+- Click targets.
+- Link destinations.
+- Existing hover and active interaction structure.
+
+Because the background is now white, ensure hover, active, and keyboard-focus states remain visible. If a current hover colour becomes unreadable on white, adjust only the necessary colour value. Do not remove existing interaction effects.
+
+Acceptance criteria:
+- All four labels are black in their normal state.
+- They are clearly readable against white.
+- Navigation links still work.
+- Hover and focus states still work.
+- Navigation layout remains unchanged.
+
+======================================================================
+5. PHASE FOUR — HERO HEADING: EXACT TEXT AND CORRECT SIZE
+======================================================================
+
+The hero heading must read exactly:
+
+Hi, I am Vinoth
+
+The current heading is too large for its available space and the end of the name is clipped. Slightly reduce the font size so the entire text is visible.
+
+Requirements:
+- Do not change the wording, spelling, capitalization, or punctuation.
+- Do not shorten the text to “Hi, I am Vino”.
+- Do not use ellipsis or hide the last letters.
+- Reduce the current size modestly; do not make it unnecessarily small.
+- Preserve the existing font family, weight, visual style, and typographic identity.
+- Preserve the intended line-height and letter spacing wherever possible.
+- Keep the heading prominent and readable.
+- Ensure it does not overlap the navigation or face.
+
+Inspect the actual cause of clipping:
+- Heading container width.
+- Parent width and max-width.
+- Flex/grid sizing.
+- Text wrapping and `white-space`.
+- Overflow clipping.
+- Fixed dimensions.
+- Absolute positioning.
+- Padding and margins.
+- Letter spacing.
+- Responsive font-size rules.
+
+Correct the underlying layout constraints rather than hiding overflow. Use the project's existing responsive typography system. If appropriate, use a fluid `clamp()` size with sensible limits, but do not introduce arbitrary values without checking the current design.
+
+Test wide desktop, laptop, tablet, and narrow mobile layouts. The full heading must remain visible at every supported viewport.
+
+Acceptance criteria:
+- Exact text “Hi, I am Vinoth” is visible.
+- No character is cropped.
+- Size is slightly smaller than before, not dramatically reduced.
+- It remains visually prominent.
+- It does not overlap the face or navigation.
+- It adapts correctly to desktop and mobile.
+
+======================================================================
+6. PHASE FIVE — POSITION THE EXISTING 3D FACE BELOW THE HEADING
+======================================================================
+
+Move the current 3D face portrait downward so it appears below the “Hi, I am Vinoth” heading.
+
+Visual hierarchy:
+1. Hero heading.
+2. Existing 3D face portrait underneath.
+
+Requirements:
+- Use the same existing face component and assets.
+- Preserve identity, facial details, proportions, and quality.
+- Do not replace or regenerate the person.
+- Do not stretch, distort, or unnecessarily resize the portrait.
+- Maintain a balanced visual gap between heading and face.
+- Preserve intended horizontal alignment.
+- Prevent overlap with heading, navigation, or other hero content.
+- Keep the face inside the visible hero area.
+- Prefer correcting the existing layout/flex/grid/spacing rules rather than relying on arbitrary absolute offsets.
+- Preserve existing portrait interactions and rendering.
+
+Check all responsive sizes. On mobile, the face must remain below the heading, stay within the viewport, retain its aspect ratio, and not create horizontal overflow.
+
+Acceptance criteria:
+- Same face and same identity.
+- Face is positioned below the heading.
+- Spacing looks intentional and balanced.
+- No clipping, stretching, or overlap.
+- Desktop and mobile layouts remain stable.
+
+======================================================================
+7. PHASE SIX — CRITICAL EYE MOVEMENT AND RENDERING CORRECTION
+======================================================================
+
+THIS IS THE HIGHEST-PRIORITY TECHNICAL CORRECTION.
+
+CURRENT OBSERVED ISSUE:
+When the eyes look sideways, the upper visible portion appears to move while the lower portion remains stationary. The eye looks split or partially frozen, producing an obvious glitch.
+
+REQUIRED RESULT:
+The complete visible eye must behave as one coherent, naturally moving eye assembly. The iris, pupil, visible eyeball region, upper/lower boundaries, and dependent layers must remain aligned. Do not merely animate the iris while leaving the rest of the eye visually disconnected.
+
+7.1 Diagnose before editing
+
+Inspect the complete eye rendering pipeline and determine the actual root cause.
+
+A. Scene graph and hierarchy
+- Inspect parent/child relationships for eyeball, iris, pupil, upper eyelid, lower eyelid, and any eye masks.
+- Determine whether any visible eye region is attached to a different parent.
+- Check for transforms applied at multiple hierarchy levels.
+- Check whether the lower eye region is a separate static mesh or image layer.
+- Check whether one parent transform is being overwritten by another animation controller.
+- Verify the intended pivot and coordinate space.
+
+B. Geometry and pivot
+- Inspect geometry origins, local coordinates, pivots, and transform origins.
+- Check whether the eye rotates around the correct centre.
+- Check whether the eye surface is split into multiple pieces requiring synchronized transforms.
+- If curved geometry is used, verify that deformation is consistent across the full visible surface.
+- Do not move only the upper geometry unless that is intentionally required by the original design.
+
+C. Textures and UV mapping
+- Inspect UV coordinates and texture mapping.
+- Check whether the texture moves while the geometry stays fixed, or vice versa.
+- Check whether only part of the eye texture receives the gaze transform.
+- Identify any separately rendered lower-eye texture or layer.
+- Verify texture sampling and alignment during movement.
+- Prevent visible seams, stretched pixels, and discontinuities.
+
+D. Masks, clipping, and occlusion
+- Inspect clipping paths, masks, stencil operations, scissor regions, and shader discard conditions.
+- Determine whether a mask remains fixed while the eye moves.
+- Verify that clipping boundaries align with the intended eye socket and eye assembly.
+- Preserve natural eyelid occlusion.
+- Prevent the lower portion from appearing frozen because a mask or clip region is not updated correctly.
+
+E. Shader and coordinate spaces
+- Inspect vertex and fragment shader logic if present.
+- Check whether upper and lower regions use different coordinate spaces.
+- Check whether gaze movement is applied in one rendering path but omitted in another.
+- Verify shader uniforms and update timing.
+- Avoid applying the same transform twice in JavaScript and shader code.
+- Correct coordinate-space mismatches at their source.
+
+F. Animation conflicts
+- Check for multiple `requestAnimationFrame` loops or controllers writing to the same eye properties.
+- Check for CSS animation and Three.js animation affecting the same element.
+- Check whether gaze and blink logic overwrite each other's transforms.
+- Ensure one authoritative controller owns each animated property.
+- Clean up event listeners, observers, and animation frames on unmount.
+
+7.2 Correct the complete visible eye assembly
+
+After identifying the cause:
+- Apply the gaze transformation to the correct complete eye assembly.
+- Keep dependent visible components synchronized.
+- If the eye is layered, preserve the layer design but apply corresponding transformations consistently.
+- Prefer a correct parent-level transform when the hierarchy supports it.
+- If separate transforms are required, calculate them from the same authoritative gaze state.
+- Keep the eye inside its natural socket range.
+- Preserve correct eyelid occlusion.
+- Prevent the eye from moving outside its visible boundaries.
+- Do not conceal the glitch by hiding the lower eye region.
+- Do not replace the interactive eye with a static image.
+
+7.3 Natural gaze interpolation
+
+Improve the smoothness of the existing gaze movement without replacing its interaction model.
+
+- Interpolate smoothly between current gaze and target gaze.
+- Avoid sudden jumps when the pointer changes direction.
+- Avoid jitter caused by noisy pointer input.
+- Avoid excessive lag.
+- Clamp gaze movement to a safe, natural range.
+- Keep both eyes coordinated.
+- Preserve every currently supported gaze direction.
+- Preserve the existing 16-direction system if present.
+- Do not reduce the number of supported directions.
+- Reuse the existing animation loop rather than creating a competing loop.
+
+7.4 Coordinate mapping
+
+Inspect pointer-to-gaze conversion:
+- Map pointer coordinates into the correct normalized/local coordinate space.
+- Account for the actual canvas bounds.
+- Account for object transforms and camera projection as required.
+- Ensure centre pointer position maps to neutral forward gaze.
+- Ensure left/right/up/down mapping is consistent.
+- Clamp values to the intended range.
+- Check behaviour at different viewport sizes and device pixel ratios.
+- Avoid a mapping that works only at one screen size.
+
+7.5 Eye detailing and visual quality
+
+Improve only the details necessary to make the eye movement coherent and natural:
+- Preserve existing eye colour and identity.
+- Keep iris and pupil correctly aligned.
+- Preserve natural eye proportions.
+- Preserve the eye outline and eyelid shapes.
+- Avoid oversized, artificial, cartoonish, or distorted eyes.
+- Do not make the entire eyeball dark.
+- Do not introduce a different eye style or colour palette.
+- Do not change the person's facial identity.
+
+7.6 Blink and eye open/close compatibility
+
+The existing open/close behaviour must continue to work:
+- Gaze movement must not break blinking.
+- Blinking must not detach the iris or pupil.
+- Eye closure must remain visually aligned.
+- On reopening, the eye must return to the correct gaze state.
+- Avoid flicker or jumps during transitions.
+- Do not add a second blink scheduler.
+- Do not add duplicate timers or competing controllers.
+- Preserve the current blink appearance unless a minimal compatibility fix is required.
+
+7.7 Performance and lifecycle
+
+- Do not allocate new Three.js objects on every animation frame.
+- Reuse vectors, matrices, and temporary objects where practical.
+- Avoid repeated texture creation.
+- Avoid unnecessary high-frequency React state updates.
+- Use the existing render-state mechanism or refs for per-frame values where appropriate.
+- Avoid expensive DOM measurements every frame.
+- Do not add extra render loops.
+- Clean up listeners, observers, and scheduled work.
+- Preserve renderer sizing, pixel ratio, and performance.
+- Do not dispose shared geometry, materials, or textures accidentally.
+
+Eye acceptance criteria:
+- The complete visible eye moves coherently.
+- The lower region no longer appears stationary or disconnected.
+- Upper and lower regions remain aligned.
+- Iris and pupil remain correctly positioned.
+- Movement is smooth and natural in all supported directions.
+- No seams, texture tearing, clipping, jitter, or flicker appear.
+- Existing blink/open-close behaviour still works.
+- Face identity remains unchanged.
+
+======================================================================
+8. PHASE SEVEN — RESPONSIVE VALIDATION
+======================================================================
+
+Test at minimum:
+- Wide desktop.
+- Standard laptop.
+- Tablet portrait.
+- Tablet landscape.
+- Narrow mobile.
+- Larger mobile.
+
+At every size, verify:
+- Background is pure white.
+- Navigation labels are black and readable.
+- Full heading is visible.
+- Face remains below heading.
+- No horizontal overflow.
+- No accidental clipping.
+- Eye movement remains coherent.
+- Existing sections remain present.
+- Existing interactions still work.
+
+Do not fix one viewport by breaking another. Use the existing responsive system and avoid arbitrary one-off positioning.
+
+======================================================================
+9. PHASE EIGHT — ACCESSIBILITY AND INTERACTION REGRESSION
+======================================================================
+
+- Navigation links remain keyboard accessible.
+- Focus indicators remain visible against white.
+- Text remains readable.
+- Pointer tracking does not interfere with clicking or scrolling.
+- Touch behaviour remains usable.
+- Existing reduced-motion support remains intact.
+- Do not introduce keyboard traps.
+- Do not block normal page scrolling.
+- Do not let the 3D canvas intercept clicks intended for navigation or other controls.
+- Preserve existing accessibility semantics.
+
+======================================================================
+10. PHASE NINE — CODE QUALITY REQUIREMENTS
+======================================================================
+
+React:
+- Do not create animation loops on every render.
+- Use correct effect dependencies.
+- Clean up listeners and animation frames.
+- Avoid stale closures and state updates after unmount.
+- Ensure development Strict Mode does not create duplicate loops or listeners.
+
+Three.js:
+- Reuse existing scene, camera, renderer, geometry, and materials.
+- Dispose only resources owned by the component and no longer used.
+- Do not accidentally dispose shared assets.
+- Preserve canvas sizing and pixel-ratio handling.
+- Avoid duplicate renderers.
+- Keep resize handling correct.
+
+CSS:
+- Prefer existing design tokens.
+- Remove contradictory classes when changing a property.
+- Avoid broad selectors that affect unrelated components.
+- Avoid duplicated CSS rules.
+- Avoid unnecessary `!important`.
+- Ensure the white background does not make other text or controls unreadable.
+
+TypeScript:
+- Keep types accurate.
+- Avoid broad `any`.
+- Handle unavailable refs safely.
+- Do not disable compiler checks to hide errors.
+
+======================================================================
+11. PHASE TEN — TESTING AND VERIFICATION
+======================================================================
+
+Run the checks supported by the actual repository.
+
+Static checks:
+- TypeScript check.
+- Existing lint command, if configured.
+- Production build.
+- Browser console inspection.
+- WebGL/shader error inspection where available.
+
+Visual checks:
+- Confirm entire page background is #FFFFFF.
+- Confirm four navigation labels are #000000.
+- Confirm exact hero text is visible.
+- Confirm heading is not clipped.
+- Confirm face is below heading.
+- Confirm face identity and proportions are preserved.
+
+Eye-specific checks:
+- Neutral/forward gaze.
+- Left gaze.
+- Right gaze.
+- Up gaze.
+- Down gaze.
+- Diagonal gaze directions.
+- Pointer movement from centre to each direction.
+- Fast pointer movement.
+- Slow pointer movement.
+- Pointer leaving the interactive area.
+- Blinking while looking forward.
+- Blinking while looking sideways.
+- Eye reopening after blink.
+- Window resize while gaze is not centred.
+- Repeated interaction over an extended period.
+
+During all eye tests, confirm the full visible eye remains coherent and no lower region appears frozen.
+
+Regression checks:
+- Navigation links work.
+- About section remains intact.
+- Pricing section remains intact.
+- Projects section remains intact.
+- Contact section remains intact.
+- Project cards and links still work.
+- Existing animations and interactions still work.
+- Existing owner-editing functionality, if present, remains unaffected.
+- Mobile behaviour remains intact.
+
+Test reporting:
+For every check, use only:
+- PASSED — actually executed and passed.
+- FAILED — executed and failed.
+- NOT RUN — could not be executed in the available environment.
+
+Do not mark a test passed based only on reading the code. Do not claim visual verification if the app was not run.
+
+======================================================================
+12. PHASE ELEVEN — FINAL REVIEW AND DELIVERY REPORT
+======================================================================
+
+Before finishing:
+1. Review the source diff.
+2. Remove accidental unrelated edits.
+3. Confirm only requested areas changed.
+4. Confirm there are no duplicate animation loops or listeners.
+5. Confirm no existing assets were unintentionally deleted or replaced.
+6. Confirm the project builds where possible.
+7. Confirm the eye issue was addressed at its actual source.
+8. Confirm the final layout and rendering against the acceptance criteria.
+
+Provide a concise but technically meaningful report:
+A. Components/files inspected.
+B. Files changed.
+C. Background implementation change.
+D. Navigation text colour change.
+E. Heading fit correction.
+F. Portrait repositioning.
+G. Root cause of the partial-eye movement.
+H. Exact technical correction applied to the eye system.
+I. Tests actually run and their results.
+J. Remaining limitations or tests not run.
+
+Do not claim that the eye issue is fixed unless it has been tested in the running application.
+
+======================================================================
+13. STRICT PROHIBITIONS
+======================================================================
+
+DO NOT:
+- Redesign or rebuild the website.
+- Replace the existing face or change identity.
+- Remove any existing section or content.
+- Change unrelated colours or typography.
+- Add new features or decorative elements.
+- Remove existing interactions.
+- Replace the existing 3D engine.
+- Replace the eye system without proving it is necessary.
+- Apply a CSS-only workaround to a geometry, hierarchy, mask, UV, or shader bug.
+- Animate only the iris while the rest of the visible eye remains inconsistent.
+- Hide the lower eye region to conceal the problem.
+- Substitute a static image for interactive eyes.
+- Add duplicate requestAnimationFrame loops.
+- Add duplicate timers or event listeners.
+- Make broad refactors unrelated to the requested result.
+- Claim tests passed when they were not run.
+- Claim the application is completely bug-free without evidence.
+
+======================================================================
+14. FINAL ACCEPTANCE CHECKLIST
+======================================================================
+
+[ ] Existing project architecture preserved.
+[ ] Existing design preserved outside the requested changes.
+[ ] Entire website background is pure white (#FFFFFF).
+[ ] No unintended dark, grey, off-white, or mismatched background patches remain.
+[ ] About label is black (#000000).
+[ ] Pricing label is black (#000000).
+[ ] Projects label is black (#000000).
+[ ] Contact label is black (#000000).
+[ ] Exact hero heading reads “Hi, I am Vinoth”.
+[ ] Heading is slightly smaller and completely visible.
+[ ] Heading is not clipped on desktop or mobile.
+[ ] Existing face is positioned below the heading.
+[ ] Face identity and proportions are preserved.
+[ ] Complete visible eye moves coherently.
+[ ] Upper and lower eye regions remain synchronized.
+[ ] Stationary lower-eye glitch is eliminated.
+[ ] Iris and pupil remain aligned.
+[ ] Eye movement is smooth and natural.
+[ ] Existing gaze directions are preserved.
+[ ] Existing blink/open-close behaviour still works.
+[ ] No new flicker, jitter, clipping, or rendering seams.
+[ ] No duplicate animation loops or event listeners.
+[ ] Navigation still works.
+[ ] All existing sections and project content remain intact.
+[ ] Responsive behaviour remains functional.
+[ ] TypeScript/build/lint results are reported honestly.
+[ ] Actual visual testing status is reported honestly.
+[ ] No unrelated code or design changes were introduced.
+
+======================================================================
+15. FINAL EXECUTION INSTRUCTION
+======================================================================
+
+Inspect the current Vinoth 3D Portfolio project first. Understand the actual structure and the implementation of the global background, navigation, hero heading, portrait positioning, and eye-rendering system.
+
+Then implement the requested changes in the existing codebase using the smallest reliable set of modifications.
+
+The final appearance must have:
+- A clean, consistently pure-white website background.
+- Black About, Pricing, Projects, and Contact navigation labels.
+- A slightly smaller but fully visible “Hi, I am Vinoth” heading.
+- The same 3D face positioned neatly below the heading.
+- Natural, detailed, synchronized full-eye movement without the partial-eye glitch.
+
+Everything else must remain as it currently is.
+
+Do not stop after describing the changes. Make the code changes, run available checks, inspect the result, and provide an honest implementation and testing report.
+
+END OF PROFESSIONAL MASTER PROMPT

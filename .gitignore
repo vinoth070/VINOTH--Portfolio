@@ -1,0 +1,22 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+
+# Local environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Firebase local CLI caches, debug logs, and private service account keys
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+storage-debug.log*
+ui-debug.log*
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key

@@ -1,0 +1,8 @@
+{
+  "name": "Remix Vinoth -- Web Creator",
+  "description": "3D Creator portfolio landing page for Vinoth featuring an interactive living portrait, services, and editable project showcases.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
