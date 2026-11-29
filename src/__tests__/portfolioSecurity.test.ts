@@ -18,10 +18,16 @@ import {
 } from '../lib/resumeService';
 import {
   createSignedResumeUploadParams,
+  getCloudinaryServerConfig,
   isValidCloudinaryResumePublicId,
   validateServerResumeUploadMeta,
 } from '../../api/_lib/cloudinary';
-import { extractBearerToken } from '../../api/_lib/serverAuth';
+import {
+  DEFAULT_OWNER_EMAIL,
+  DEFAULT_OWNER_UID,
+  evaluateOwnerClaims,
+  extractBearerToken,
+} from '../../api/_lib/serverAuth';
 import {
   normalizeCloudRecord,
   PublishConflictError,
@@ -369,5 +375,88 @@ describe('Cloudinary Server-Side Signed Resume API Security', () => {
 
     const vercelConfig = readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8');
     expect(vercelConfig).toContain('/((?!api/).*)');
+  });
+
+  it('enforces exact owner UID, owner email, and email_verified === true on verified token claims', () => {
+    const ok = evaluateOwnerClaims({
+      uid: DEFAULT_OWNER_UID,
+      email: DEFAULT_OWNER_EMAIL,
+      email_verified: true,
+    });
+    expect(ok.ok).toBe(true);
+    expect(DEFAULT_OWNER_UID).toBe('uJJk2Yl64jOxSMJMj8DLoXVf80y2');
+    expect(DEFAULT_OWNER_EMAIL).toBe('kalikalivino17@gmail.com');
+
+    const unverified = evaluateOwnerClaims({
+      uid: DEFAULT_OWNER_UID,
+      email: DEFAULT_OWNER_EMAIL,
+      email_verified: false,
+    });
+    expect(unverified.ok).toBe(false);
+    if (!unverified.ok) expect(unverified.status).toBe(403);
+
+    const wrongUid = evaluateOwnerClaims({
+      uid: 'differentUserUid123456',
+      email: DEFAULT_OWNER_EMAIL,
+      email_verified: true,
+    });
+    expect(wrongUid.ok).toBe(false);
+    if (!wrongUid.ok) expect(wrongUid.status).toBe(403);
+
+    const wrongEmail = evaluateOwnerClaims({
+      uid: DEFAULT_OWNER_UID,
+      email: 'attacker@example.com',
+      email_verified: true,
+    });
+    expect(wrongEmail.ok).toBe(false);
+    if (!wrongEmail.ok) expect(wrongEmail.status).toBe(403);
+  });
+
+  it('validates Cloudinary server env vars without leaking secrets and enforces ESM .js imports in Vercel API routes', () => {
+    const prevName = process.env.CLOUDINARY_CLOUD_NAME;
+    const prevKey = process.env.CLOUDINARY_API_KEY;
+    const prevSecret = process.env.CLOUDINARY_API_SECRET;
+    const prevUrl = process.env.CLOUDINARY_URL;
+    try {
+      delete process.env.CLOUDINARY_CLOUD_NAME;
+      delete process.env.CLOUDINARY_API_KEY;
+      delete process.env.CLOUDINARY_API_SECRET;
+      delete process.env.CLOUDINARY_URL;
+      const missingRes = getCloudinaryServerConfig();
+      expect(missingRes.ok).toBe(false);
+      if (!missingRes.ok) {
+        expect(missingRes.missing).toEqual([
+          'CLOUDINARY_CLOUD_NAME',
+          'CLOUDINARY_API_KEY',
+          'CLOUDINARY_API_SECRET',
+        ]);
+      }
+
+      process.env.CLOUDINARY_CLOUD_NAME = 'https://res.cloudinary.com/bad';
+      process.env.CLOUDINARY_API_KEY = '123456';
+      process.env.CLOUDINARY_API_SECRET = 'TOP_SECRET_NEVER_LEAK';
+      const invalidNameRes = getCloudinaryServerConfig();
+      expect(invalidNameRes.ok).toBe(false);
+      if (!invalidNameRes.ok) {
+        expect(invalidNameRes.error).not.toContain('TOP_SECRET_NEVER_LEAK');
+        expect(invalidNameRes.error).toMatch(/CLOUDINARY_CLOUD_NAME/i);
+      }
+    } finally {
+      if (prevName === undefined) delete process.env.CLOUDINARY_CLOUD_NAME;
+      else process.env.CLOUDINARY_CLOUD_NAME = prevName;
+      if (prevKey === undefined) delete process.env.CLOUDINARY_API_KEY;
+      else process.env.CLOUDINARY_API_KEY = prevKey;
+      if (prevSecret === undefined) delete process.env.CLOUDINARY_API_SECRET;
+      else process.env.CLOUDINARY_API_SECRET = prevSecret;
+      if (prevUrl === undefined) delete process.env.CLOUDINARY_URL;
+      else process.env.CLOUDINARY_URL = prevUrl;
+    }
+
+    const signSource = readFileSync(resolve(process.cwd(), 'api/resume/sign.ts'), 'utf8');
+    const deleteSource = readFileSync(resolve(process.cwd(), 'api/resume/delete.ts'), 'utf8');
+    expect(signSource).toContain("from '../_lib/cloudinary.js'");
+    expect(signSource).toContain("from '../_lib/serverAuth.js'");
+    expect(deleteSource).toContain("from '../_lib/cloudinary.js'");
+    expect(deleteSource).toContain("from '../_lib/serverAuth.js'");
   });
 });

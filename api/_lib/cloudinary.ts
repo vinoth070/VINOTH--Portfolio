@@ -25,20 +25,80 @@ export interface CloudinaryServerConfig {
   apiSecret: string;
 }
 
+const CLOUD_NAME_RE = /^[a-z0-9_-]{2,80}$/i;
+
+function cleanCloudinaryEnv(raw: string | undefined): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/^["']|["']$/g, '').trim();
+}
+
+function isPlaceholderValue(val: string): boolean {
+  const lower = val.toLowerCase();
+  return (
+    !val ||
+    lower.startsWith('your_') ||
+    lower.startsWith('<') ||
+    lower.includes('placeholder')
+  );
+}
+
+function parseCloudinaryUrlFallback(): {
+  cloudName: string;
+  apiKey: string;
+  apiSecret: string;
+} | null {
+  const rawUrl = cleanCloudinaryEnv(process.env.CLOUDINARY_URL);
+  if (!rawUrl || !rawUrl.toLowerCase().startsWith('cloudinary://')) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    const cloudName = decodeURIComponent(parsed.hostname || '').trim();
+    const apiKey = decodeURIComponent(parsed.username || '').trim();
+    const apiSecret = decodeURIComponent(parsed.password || '').trim();
+    if (cloudName && apiKey && apiSecret) {
+      return { cloudName, apiKey, apiSecret };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function getCloudinaryServerConfig():
   | { ok: true; config: CloudinaryServerConfig }
-  | { ok: false; missing: string[] } {
-  const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
-  const apiKey = (process.env.CLOUDINARY_API_KEY || '').trim();
-  const apiSecret = (process.env.CLOUDINARY_API_SECRET || '').trim();
+  | { ok: false; missing: string[]; error: string } {
+  let cloudName = cleanCloudinaryEnv(process.env.CLOUDINARY_CLOUD_NAME);
+  let apiKey = cleanCloudinaryEnv(process.env.CLOUDINARY_API_KEY);
+  let apiSecret = cleanCloudinaryEnv(process.env.CLOUDINARY_API_SECRET);
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    const fallback = parseCloudinaryUrlFallback();
+    if (fallback) {
+      cloudName = cloudName || fallback.cloudName;
+      apiKey = apiKey || fallback.apiKey;
+      apiSecret = apiSecret || fallback.apiSecret;
+    }
+  }
 
   const missing: string[] = [];
-  if (!cloudName) missing.push('CLOUDINARY_CLOUD_NAME');
-  if (!apiKey) missing.push('CLOUDINARY_API_KEY');
-  if (!apiSecret) missing.push('CLOUDINARY_API_SECRET');
+  if (isPlaceholderValue(cloudName)) missing.push('CLOUDINARY_CLOUD_NAME');
+  if (isPlaceholderValue(apiKey)) missing.push('CLOUDINARY_API_KEY');
+  if (isPlaceholderValue(apiSecret)) missing.push('CLOUDINARY_API_SECRET');
 
   if (missing.length > 0) {
-    return { ok: false, missing };
+    return {
+      ok: false,
+      missing,
+      error: `Cloudinary is not configured on the server. Missing environment variable(s): ${missing.join(', ')}.`,
+    };
+  }
+
+  if (!CLOUD_NAME_RE.test(cloudName)) {
+    return {
+      ok: false,
+      missing: [],
+      error:
+        'Invalid CLOUDINARY_CLOUD_NAME format in server environment variables. Use only your Cloudinary Cloud Name (not a full URL).',
+    };
   }
 
   cloudinary.config({

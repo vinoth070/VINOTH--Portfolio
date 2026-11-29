@@ -115,18 +115,28 @@ export function base64ToUint8(base64: string): Uint8Array {
 
 async function parseErrorResponse(resp: Response, fallback: string): Promise<string> {
   try {
-    const contentType = resp.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      const data = (await resp.json()) as { error?: unknown };
-      if (typeof data.error === 'string' && data.error.trim()) {
-        return data.error.trim();
+    const rawText = await resp.text();
+    if (rawText) {
+      try {
+        const data = JSON.parse(rawText) as { error?: unknown; message?: unknown };
+        if (typeof data.error === 'string' && data.error.trim()) {
+          return data.error.trim();
+        }
+        if (typeof data.message === 'string' && data.message.trim()) {
+          return data.message.trim();
+        }
+      } catch {
+        // Non-JSON error body from platform/proxy
       }
     }
   } catch {
-    // Ignore parse error and return friendly fallback
+    // Ignore read errors and fall through to friendly message
   }
   if (resp.status === 404) {
     return 'Resume upload API endpoint (/api/resume/sign) was not found. Ensure the app is deployed on Vercel with /api routes enabled.';
+  }
+  if (resp.status >= 500) {
+    return `Resume upload authorization failed on the server (HTTP ${resp.status}). Check Vercel Function logs and server environment variables.`;
   }
   return fallback;
 }
@@ -357,11 +367,15 @@ export async function uploadResumePdf(params: {
     // 2. Obtain fresh Firebase Auth ID token for server-side Firebase Admin verification
     let idToken: string;
     try {
-      idToken = await user.getIdToken();
+      idToken = await user.getIdToken(true);
     } catch {
-      throw new Error(
-        'Could not refresh your Firebase authentication token. Please sign in again.'
-      );
+      try {
+        idToken = await user.getIdToken();
+      } catch {
+        throw new Error(
+          'Could not refresh your Firebase authentication token. Please sign in again.'
+        );
+      }
     }
 
     // 3. Request server-signed Cloudinary upload parameters (API secret stays exclusively on server)

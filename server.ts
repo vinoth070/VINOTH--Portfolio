@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import signResumeHandler from './api/resume/sign';
-import deleteResumeHandler from './api/resume/delete';
+import signResumeHandler from './api/resume/sign.js';
+import deleteResumeHandler from './api/resume/delete.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
