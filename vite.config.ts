@@ -7,7 +7,7 @@ import { defineConfig } from 'vite';
 export default defineConfig(() => {
   return {
     // GitHub Pages deployment fix
-    base: './',
+    base: '/VINOTH--Portfolio/',
 
     plugins: [
       react(),
